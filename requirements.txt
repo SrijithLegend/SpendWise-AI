@@ -10,3 +10,4 @@ pyyaml==6.0.5
 orjson==3.13.0  # fast line-by-line parsing of the 13.6 GB jsonl
 requests==2.34.2  # resumable dataset download
 python-dotenv==1.2.5  # load LLM key from .env
+anthropic==2.25.0  # LLM provider SDK: brief/revision parsing and explanations
