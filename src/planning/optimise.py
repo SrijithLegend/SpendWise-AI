@@ -46,22 +46,24 @@ def summary(t: pd.DataFrame, chosen, budget) -> dict:
             "views_note": "sum of expected views per post; not unique reach"}
 
 
-def runner_up(t: pd.DataFrame, budget: int, chosen, top=15):
+def runner_up(t: pd.DataFrame, budget: int, chosen, top=15, force=()):
     """Unselected creator whose forced inclusion costs the plan the least preference (checks the top 15 by value)."""
     base = t[t.alias.isin(chosen)].value.sum()
     rest = t[t.eligible & ~t.alias.isin(chosen) & (t.price <= budget)].nlargest(top, "value")
-    loss = {a: base - t[t.alias.isin(solve(t, budget, force=[a]))].value.sum() for a in rest.alias}
+    loss = {a: base - t[t.alias.isin(solve(t, budget, force=[*force, a]))].value.sum()
+            for a in rest.alias if t.loc[t.alias.isin([*force, a]), "price"].sum() <= budget}
     return min(loss, key=loss.get) if loss else None
 
 
-def plan(t: pd.DataFrame, budget: int) -> dict:
-    """Optimal plan plus a log of which rule changed the result versus a counterfactual without it."""
-    chosen = solve(t, budget)
+def plan(t: pd.DataFrame, budget: int, force=()) -> dict:
+    """Optimal plan (with any manager-forced creators) plus a log of which rule changed the result
+    versus a counterfactual without it."""
+    chosen = solve(t, budget, force=force)
     out = summary(t, chosen, budget)
-    out["best_alternative"] = runner_up(t, budget, chosen)
-    cf = {"review penalty": solve(t.assign(v=t.value_base * t.trend_mult), budget, "v"),
-          "trend tie-break": solve(t.assign(v=t.value_base * t.review_mult), budget, "v"),
-          "audit block": solve(t.assign(e=(t.intel_status == "ok") & t.price.notna()), budget, eligible="e")}
+    out["best_alternative"] = runner_up(t, budget, chosen, force=force)
+    cf = {"review penalty": solve(t.assign(v=t.value_base * t.trend_mult), budget, "v", force=force),
+          "trend tie-break": solve(t.assign(v=t.value_base * t.review_mult), budget, "v", force=force),
+          "audit block": solve(t.assign(e=(t.intel_status == "ok") & t.price.notna()), budget, eligible="e", force=force)}
     out["rule_log"] = [{"rule": k, "without_it_adds": sorted(set(c) - set(chosen)),
                         "without_it_drops": sorted(set(chosen) - set(c))}
                        for k, c in cf.items() if set(c) != set(chosen)]
