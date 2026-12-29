@@ -24,10 +24,11 @@ def hand_row(v, s, f):
     return {"alias_row": "one sampled test row (id withheld)", "hand": hand, "pipeline": pipe, "match": bool(match)}
 
 
-def run():
-    v = pd.read_parquet("data/interim/videos.parquet")
-    s = pd.read_parquet("data/interim/subs.parquet").sort_values("datetime")
-    f = pd.read_parquet("data/processed/features.parquet")
+def run(videos="data/interim/videos.parquet", subs="data/interim/subs.parquet",
+        feats="data/processed/features.parquet", out="reports/data_gate.json"):
+    v = pd.read_parquet(videos)
+    s = pd.read_parquet(subs).sort_values("datetime")
+    f = pd.read_parquet(feats)
     dup = int(v.display_id.duplicated().sum())
     v = v.drop_duplicates("display_id")
     v["upload_date"] = pd.to_datetime(v.upload_date)
@@ -51,8 +52,8 @@ def run():
                    "snapshot>=80%": g["test_posts_with_prior_snapshot_pct"] >= 80,
                    "hand_row_match": g["hand_check"]["match"]}
     g["passed"] = all(g["checks"].values())
-    Path("reports").mkdir(exist_ok=True)
-    Path("reports/data_gate.json").write_text(json.dumps(g, indent=2, default=str))
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(g, indent=2, default=str))
     print(json.dumps(g, indent=2, default=str))
     return g
 

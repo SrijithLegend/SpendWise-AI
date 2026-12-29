@@ -28,6 +28,14 @@ def test_history_at_least_30_days_older_and_snapshot_before_cutoff():
     assert f.hist_count.min() >= 5
 
 
+def test_channel_without_snapshots_is_missing_not_crash():
+    v, s = synth(seed=2)
+    f = F.build(v, s[s.channel != "C0"])
+    c0 = f[f.channel_id == "C0"]
+    assert len(c0) > 0 and c0.subs_missing.all() and c0.subs_growth_4w.isna().all()
+    assert f.loc[f.channel_id != "C0", "subs_missing"].eq(False).all()
+
+
 def test_base_matches_brute_force():
     v, s = synth(seed=1)
     f = F.build(v, s).set_index("display_id")

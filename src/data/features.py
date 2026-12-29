@@ -86,12 +86,13 @@ def add_subscribers(df: pd.DataFrame, subs: pd.DataFrame) -> pd.DataFrame:
     q = pd.merge_asof(q.sort_values("asof"), s.rename(columns={"datetime": "snap_time"}),
                       left_on="asof", right_on="snap_time", left_by="channel_id", right_by="channel",
                       direction="backward").drop(columns="channel")
+    have = q[q.snap_time.notna()]  # no snapshot -> growth stays NaN (missing, not zero)
     for w in (4, 12):
-        q[f"prev{w}"] = q.snap_time - pd.Timedelta(weeks=w)
-        q = pd.merge_asof(q.sort_values(f"prev{w}"), s.rename(columns={"datetime": f"t{w}", "subs": f"subs{w}"}),
-                          left_on=f"prev{w}", right_on=f"t{w}", left_by="channel_id", right_by="channel",
-                          direction="backward", tolerance=pd.Timedelta(days=6)).drop(columns="channel")
-        q[f"subs_growth_{w}w"] = np.log1p(q.subs) - np.log1p(q[f"subs{w}"])
+        m = pd.merge_asof(have.assign(prev=have.snap_time - pd.Timedelta(weeks=w)).sort_values("prev")[["index", "channel_id", "prev"]],
+                          s.rename(columns={"datetime": "t_prev", "subs": "subs_prev"}),
+                          left_on="prev", right_on="t_prev", left_by="channel_id", right_by="channel",
+                          direction="backward", tolerance=pd.Timedelta(days=6))
+        q[f"subs_growth_{w}w"] = np.log1p(q.subs) - np.log1p(q["index"].map(m.set_index("index").subs_prev))
     q = q.set_index("index").sort_index()
     out = df.copy()
     out["snap_time"] = q.snap_time
@@ -124,7 +125,9 @@ def build(videos: pd.DataFrame, subs: pd.DataFrame) -> pd.DataFrame:
 def load_subs(ids) -> pd.DataFrame:
     s = pd.read_csv("data/raw/df_timeseries_en.tsv.gz", sep="\t", usecols=["channel", "datetime", "subs"])
     s = s[s.channel.isin(ids)]
-    s["datetime"] = pd.to_datetime(s.datetime)
+    # ~43% of stamps are 23:00 or 01:00 (timezone artefact). Round UP to midnight: treating a snapshot as
+    # later than it was can only hide data, never leak it, and restores the 7-day grid.
+    s["datetime"] = pd.to_datetime(s.datetime).dt.ceil("D")
     return s
 
 
