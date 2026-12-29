@@ -1,0 +1,12 @@
+# Allow-list: only what the live app needs. No raw data, no .env.
+*
+!requirements.txt
+!src/
+!config/
+!web/
+!artifacts/intel.joblib
+!artifacts/calibration.json
+!artifacts/intel_meta.json
+!data/processed/snapshot.parquet
+!data/processed/snapshot_meta.json
+**/__pycache__
