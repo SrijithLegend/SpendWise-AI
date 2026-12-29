@@ -53,16 +53,26 @@ def aliases(channel_ids) -> dict:
     return {c: f"C{i + 1:03d}" for i, c in enumerate(ids)}
 
 
-def build_table(v, subs, T, topics, exclusions, model, q, duration_bucket=1):
-    """Candidate pool -> three agents -> decision table. v: prepare()d posts. Returns (table, agent reports)."""
-    from src.agents import auditor, intel, trend
+def snapshot(v, subs, T):
+    """Everything the live app needs as of the planning date, keyed by alias only (no channel IDs, no titles).
+    v: prepare()d posts. Returns (creator table, trend reports)."""
+    from src.agents import auditor, trend
     from src.data.features import asof_rows
+    policy, _ = load_cfg()
+    c = asof_rows(v, subs, T, topics=[])
+    c["alias"] = c.channel_id.map(aliases(v.channel_id))
+    c = pd.concat([c, auditor.inputs(c, v, subs, T, policy["auditor"])], axis=1)
+    return c.drop(columns=["channel_id"]).reset_index(drop=True), trend.run(v, T, policy["trend"])
+
+
+def build_table(snap, trend_r, T, topics, exclusions, model, q, duration_bucket=1):
+    """Brief -> candidate pool -> three agents -> decision table. Returns (table, agent reports)."""
+    from src.agents import auditor, intel
+    from src.data.features import TOPICS
     policy, pricing = load_cfg()
-    c = asof_rows(v, subs, T, topics, duration_bucket)
-    c = c[c[[f"topic_support_{k}" for k in topics]].sum(axis=1) >= policy["pool"]["min_topic_posts"]]
-    c = c.assign(alias=c.channel_id.map(aliases(v.channel_id))).reset_index(drop=True)
+    c = snap.assign(duration_bucket=duration_bucket, **{f"topic_{k}": k in topics for k in TOPICS})
+    c = c[c[[f"topic_support_{k}" for k in topics]].sum(axis=1) >= policy["pool"]["min_topic_posts"]].reset_index(drop=True)
     preds, intel_r = intel.run(c, model, q, T)
-    trend_r = trend.run(v, T, policy["trend"])
-    audit_r = auditor.run(c, v, subs, T, topics, exclusions, policy["auditor"])
+    audit_r = auditor.run(c, topics, exclusions, policy["auditor"], T)
     t = decide(c, preds, trend_r, audit_r, topics, policy, pricing)
-    return t, {"intel": intel_r, "trend": trend_r, "auditor": audit_r}
+    return t, {"intel": intel_r, "trend": [trend_r[k] for k in topics], "auditor": audit_r}

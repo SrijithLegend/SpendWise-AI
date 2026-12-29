@@ -51,25 +51,34 @@ def check(alias, sub_deltas, recent_lv, past_lv, topic_support, tokens, exclusio
     return status, checks
 
 
-def run(cands: pd.DataFrame, v: pd.DataFrame, subs: pd.DataFrame, T, brief_topics, exclusions, cfg, as_of=None):
-    """cands: as-of rows with alias + channel_id. Uses only posts <= T - 30d and snapshots <= T - 7d."""
+def inputs(cands: pd.DataFrame, v: pd.DataFrame, subs: pd.DataFrame, T, cfg) -> pd.DataFrame:
+    """Per-creator audit inputs, precomputable into the app snapshot (no titles: words are hashed).
+    Uses only posts <= T - 30d and snapshots <= T - 7d."""
     T = pd.Timestamp(T)
     hv = v[v.upload_date <= T - pd.Timedelta(days=30)]
     hs = subs[subs.datetime <= T - pd.Timedelta(days=7)].sort_values("datetime")
     by_v, by_s = dict(tuple(hv.groupby("channel_id"))), dict(tuple(hs.groupby("channel")))
-    reports = []
-    for r in cands.itertuples():
-        g = by_v.get(r.channel_id, hv.iloc[:0])
-        s = by_s.get(r.channel_id, hs.iloc[:0]).tail(cfg["sub_weeks"] + 1)
+    n, rows = cfg["recent_posts"], []
+    for ch in cands.channel_id:
+        g = by_v.get(ch, hv.iloc[:0])
+        s = by_s.get(ch, hs.iloc[:0]).tail(cfg["sub_weeks"] + 1)
         lv = np.log1p(g.view_count.to_numpy(float))
-        n = cfg["recent_posts"]
         recent = g.tail(20)
-        tokens = token_hashes(" ".join(recent.title.fillna("") + " " + recent.tags.fillna("")))
+        rows.append({"sub_deltas": np.diff(s.subs.to_numpy(float)).tolist(), "recent_lv": lv[-n:].tolist(),
+                     "past_lv": lv[:-n][-50:].tolist(),
+                     "tokens": sorted(token_hashes(" ".join(recent.title.fillna("") + " " + recent.tags.fillna(""))))})
+    return pd.DataFrame(rows, index=cands.index)
+
+
+def run(c: pd.DataFrame, brief_topics, exclusions, cfg, T) -> list[dict]:
+    """c: candidates with alias, topic_support_* and the inputs() columns."""
+    reports = []
+    for r in c.itertuples():
         support = sum(getattr(r, f"topic_support_{t}") for t in brief_topics)
-        status, checks = check(r.alias, np.diff(s.subs.to_numpy(float)), lv[-n:], lv[:-n][-50:],
-                               support, tokens, exclusions, cfg)
-        reports.append({"agent": "campaign_auditor", "alias": r.alias, "as_of": str(T.date()), "status": status,
-                        "evidence": checks, "support_count": len(g),
+        status, checks = check(r.alias, np.asarray(r.sub_deltas, float), list(r.recent_lv), list(r.past_lv),
+                               support, set(r.tokens), exclusions, cfg)
+        reports.append({"agent": "campaign_auditor", "alias": r.alias, "as_of": str(pd.Timestamp(T).date()),
+                        "status": status, "evidence": checks, "support_count": int(r.hist_count),
                         "limitations": "keyword and statistics checks only; no content review",
                         "effect_on_plan": {"blocked": "never bought", "review": "value x0.9 and a warning",
                                            "unknown": "warning shown", "pass": "none"}[status]})
