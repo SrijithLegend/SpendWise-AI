@@ -63,6 +63,7 @@ def channel_rows(g: pd.DataFrame, targets: pd.Series) -> list[dict]:
         cutoff = np.datetime64(t - HIST_LAG)
         r = dict(display_id=g.display_id.iat[i], hist_last_time=pd.Timestamp(times[k - 1]),
                  base=base, log_base=np.log1p(base), spread_mad=mad(rl),
+                 mean5=float(views[k - 5:k].mean()),  # baseline: mean of last 5 eligible posts
                  trend=rl[-5:].mean() - rl[:-5].mean() if len(rl) >= 10 else np.nan,
                  hist_count=k,
                  like_view=likes[last].sum() / views[last].sum() if views[last].sum() > 0 else np.nan,
