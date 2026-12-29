@@ -57,3 +57,12 @@ def test_revision_budget_and_alias_validation():
 def test_schemas_forbid_extra_fields():
     assert BriefDraft.model_json_schema()["additionalProperties"] is False
     assert RevisionDraft.model_json_schema()["additionalProperties"] is False
+
+
+def test_client_missing_credentials_is_llm_error():
+    from src.llm.client import Client, LLMError
+
+    def no_creds(**kw):
+        raise TypeError('"Could not resolve authentication method. Expected one of api_key, auth_token..."')
+    with pytest.raises(LLMError, match="not configured"):
+        Client()._call(no_creds)

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpendWise AI</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap row">
+    <b class="brand">SpendWise AI</b>
+    <span class="asof" id="asof">Planning as of 1 June 2019</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="start" class="card">
+    <h1>Who should you pay, and how much?</h1>
+    <p class="muted">Describe the campaign in a sentence or two, including the budget.</p>
+    <form id="briefForm">
+      <label for="brief" class="sr">Campaign brief</label>
+      <textarea id="brief" rows="3" maxlength="2000" placeholder="We are launching sunscreen for college students. We have Rs 10 lakh."></textarea>
+      <div id="question" class="question" hidden></div>
+      <button type="submit" id="planBtn">Make a plan</button>
+    </form>
+  </section>
+
+  <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+  <div id="plan" hidden>
+    <section class="card" id="goal">
+      <div class="row between"><h2>Interpreted goal</h2><button type="button" class="link" id="editBtn">Edit assumptions</button></div>
+      <dl id="goalView" class="goal"></dl>
+      <form id="goalForm" class="goalform" hidden>
+        <label>Product <input id="g_product"></label>
+        <label>Audience <input id="g_audience"></label>
+        <label>Budget (Rs) <input id="g_budget" type="number" min="10000" step="5000" inputmode="numeric"></label>
+        <label>Avoid (comma separated) <input id="g_excl"></label>
+        <fieldset><legend>Creator topics</legend><div id="g_topics" class="checks"></div></fieldset>
+        <button type="submit">Re-plan with these</button>
+      </form>
+    </section>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <section class="card">
+      <h2>The purchase</h2>
+      <div class="totals" id="totals"></div>
+      <div class="scroll"><table id="buy">
+        <thead><tr><th>Creator</th><th>Simulated price</th><th>Expected views</th><th>80% range</th><th>Usual level</th><th>Why</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card" id="alt"></div>
+      <div class="card" id="change"></div>
+    </section>
+
+    <section class="card">
+      <h2>Change the plan</h2>
+      <form id="reviseForm" class="row">
+        <label for="revise" class="sr">Change request</label>
+        <input id="revise" maxlength="1000" placeholder="Cut it to 6 lakh · Why not C012? · Remove C044">
+        <button type="submit" id="reviseBtn">Send</button>
+      </form>
+      <div id="answer" class="answer" hidden></div>
+      <div id="compare" class="compare" hidden></div>
+    </section>
+
+    <section class="card approve">
+      <div><b id="versionLbl"></b><p class="muted" id="approveNote">Approving records this exact version.</p></div>
+      <button type="button" id="approveBtn">Approve plan</button>
+    </section>
+
+    <details class="card" id="evidence">
+      <summary>Show evidence</summary>
+      <div id="evidenceBody"></div>
+    </details>
+  </div>
+</main>
+
+<footer class="wrap foot" id="foot">
+  Data: YouNiverse (Ribeiro and West), CC BY 4.0 · Platform: YouTube (English), Howto &amp; Style · Planning date: 2019-06-01 · Prices are simulated.
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

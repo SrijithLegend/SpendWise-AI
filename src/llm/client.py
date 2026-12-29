@@ -35,8 +35,12 @@ class Client:
             raise LLMError(f"The AI service returned an error ({e.status_code}).") from e
         except anthropic.APIConnectionError as e:
             raise LLMError("Could not reach the AI service.") from e
-        except anthropic.AnthropicError as e:  # e.g. no credentials found at all
+        except anthropic.AnthropicError as e:
             raise LLMError("The AI service is not configured on the server.") from e
+        except TypeError as e:  # the SDK raises TypeError when no credentials exist at all
+            if "authentication" not in str(e):
+                raise
+            raise LLMError("The AI service is not configured (no API key or sign-in on the server).") from e
         if r.stop_reason == "refusal":
             raise LLMError("The AI service declined this request.")
         return r
