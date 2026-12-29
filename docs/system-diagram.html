@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpendWise AI system map</title>
+<meta name="claude:search" content="A system diagram of SpendWise AI, a creator spending planner. Two flow charts show how the model is built offline from a YouTube dataset and how a brand manager's brief becomes an approved plan in the app. Boxes are coloured by build status, with a milestone timeline below. Also called an architecture diagram or system map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e9e9f2);--acc:light-dark(#1d2bd8,#7480ff);--onacc:light-dark(#fff,#0d0e18);--grey:light-dark(#8b9099,#6d7280);--soft:light-dark(#5d6169,#a4a8b4);--tint:light-dark(#eef0fd,#171b3a);--zone:light-dark(#f4f5f8,#14161f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px);margin-top:8px}
+p{max-width:68ch;margin:0 0 12px}
+.lede{color:var(--soft);font-size:17px}
+.legend{display:flex;flex-wrap:wrap;gap:10px 22px;margin:20px 0 4px;font-size:14px}
+.legend span{display:flex;align-items:center;gap:8px}
+.sw{width:22px;height:14px;border-radius:3px;border:1.5px solid var(--grey);display:inline-block}
+.sw.done{background:var(--acc);border-color:var(--acc)}.sw.run{background:var(--tint);border:2.5px solid var(--acc)}.sw.llm{border-style:dashed}
+figure{margin:24px 0 8px}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:820px;height:auto;color:var(--ink)}
+figcaption{color:var(--soft);font-size:14px;max-width:80ch;margin-top:8px}
+.b rect{fill:var(--bg);stroke:var(--grey);stroke-width:1.5}
+.b text{fill:var(--ink);font:600 13px Inter,sans-serif;text-anchor:middle}
+.b text.s{font-weight:400;font-size:11.5px;fill:var(--soft)}
+.done rect{fill:var(--acc);stroke:var(--acc)}.done text,.done text.s{fill:var(--onacc)}
+.run rect{fill:var(--tint);stroke:var(--acc);stroke-width:2.5}
+.llm rect{stroke-dasharray:5 4}
+.a{stroke:currentColor;stroke-width:1.4;fill:none}
+.zone{fill:var(--zone);stroke:var(--grey);stroke-dasharray:2 4}
+.lab{fill:var(--soft);font:400 11.5px Inter,sans-serif}
+.lab.k{fill:var(--ink);font-weight:600;font-size:12.5px}
+.phase{stroke:var(--grey);stroke-width:1}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 32px;margin-top:16px}
+.rules h3{font-size:17px;margin:0 0 4px}.rules p{font-size:15px;color:var(--soft)}
+.ms{margin-top:16px;border-top:1px solid var(--grey)}
+.ms div{display:grid;grid-template-columns:7.5em minmax(0,1fr) minmax(0,1fr) 7em;gap:4px 16px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--grey) 40%,transparent);font-size:15px}
+.ms b{font-weight:600}.ms .st{color:var(--soft);font-size:14px}.ms .now .st{color:var(--acc);font-weight:600}
+.ms .g{color:var(--soft)}
+@media(max-width:640px){.ms div{grid-template-columns:minmax(0,1fr) auto}.ms .g{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Data pipeline written; model and app come next</h1>
+<p class="lede">How a brand manager’s brief becomes an approved creator plan in SpendWise AI, and which parts exist as of 29 December 2026.</p>
+<div class="legend">
+<span><i class="sw done"></i>Written, tested on sample data</span>
+<span><i class="sw run"></i>Running now</span>
+<span><i class="sw"></i>Not started</span>
+<span><i class="sw llm"></i>LLM step (words, never numbers)</span>
+</div>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Build the model, once, offline</h2>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1120 250" role="img" aria-label="Offline pipeline: dataset, download, filter, features and Gate 1 are written; training, the range, the snapshot and the four checks are not started.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<line class="phase" x1="10" y1="22" x2="666" y2="22"/><text class="lab" x="10" y="16">Milestone 1 · Dec 29–30</text>
+<line class="phase" x1="710" y1="22" x2="1106" y2="22"/><text class="lab" x="710" y="16">Milestone 2 · Dec 31–Jan 1</text>
+<g class="b run"><rect x="10" y="40" width="116" height="64" rx="8"/><text x="68" y="68">YouNiverse</text><text class="s" x="68" y="88">14 GB, downloading</text></g>
+<g class="b done"><rect x="150" y="40" width="116" height="64" rx="8"/><text x="208" y="68">Download</text><text class="s" x="208" y="88">resume + MD5</text></g>
+<g class="b done"><rect x="290" y="40" width="116" height="64" rx="8"/><text x="348" y="68">Filter</text><text class="s" x="348" y="88">Howto &amp; Style</text></g>
+<g class="b done"><rect x="430" y="40" width="116" height="64" rx="8"/><text x="488" y="68">Features</text><text class="s" x="488" y="88">30-day rule</text></g>
+<g class="b done"><rect x="570" y="40" width="116" height="64" rx="8"/><text x="628" y="68">Gate 1</text><text class="s" x="628" y="88">enough data?</text></g>
+<g class="b"><rect x="710" y="40" width="116" height="64" rx="8"/><text x="768" y="68">Train model</text><text class="s" x="768" y="88">boosted trees</text></g>
+<g class="b"><rect x="850" y="40" width="116" height="64" rx="8"/><text x="908" y="68">Range</text><text class="s" x="908" y="88">80% band</text></g>
+<g class="b"><rect x="990" y="40" width="116" height="64" rx="8"/><text x="1048" y="68">Snapshot</text><text class="s" x="1048" y="88">aliased, &lt;100 MB</text></g>
+<line class="a" marker-end="url(#ar)" x1="128" y1="72" x2="148" y2="72"/>
+<line class="a" marker-end="url(#ar)" x1="268" y1="72" x2="288" y2="72"/>
+<line class="a" marker-end="url(#ar)" x1="408" y1="72" x2="428" y2="72"/>
+<line class="a" marker-end="url(#ar)" x1="548" y1="72" x2="568" y2="72"/>
+<line class="a" marker-end="url(#ar)" x1="688" y1="72" x2="708" y2="72"/>
+<line class="a" marker-end="url(#ar)" x1="828" y1="72" x2="848" y2="72"/>
+<line class="a" marker-end="url(#ar)" x1="968" y1="72" x2="988" y2="72"/>
+<g class="b"><rect x="710" y="164" width="256" height="58" rx="8"/><text x="838" y="190">Four checks → reports/</text><text class="s" x="838" y="209">test once · baselines · coverage · backtest</text></g>
+<line class="a" marker-end="url(#ar)" x1="768" y1="106" x2="768" y2="162"/>
+<line class="a" marker-end="url(#ar)" x1="908" y1="106" x2="908" y2="162"/>
+<text class="lab" x="628" y="130" text-anchor="middle">model starts only</text>
+<text class="lab" x="628" y="146" text-anchor="middle">if Gate 1 passes</text>
+</svg>
+</div>
+<figcaption>The left half is code that exists. Its scripts have been tested on made-up data and run on the real dataset once the download finishes. Everything from the model onward is still to build. The snapshot is what the live app loads, so the app never needs the 14 GB dataset.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Turn a brief into a plan, live in the app</h2>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1120 470" role="img" aria-label="App flow: an LLM parses the brief; the candidate pool, three agents, decision step and optimiser produce the plan inside a numbers zone; an LLM explains it; the manager revises through another LLM parser which re-runs the optimiser, then approves. None of it is built yet.">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="zone" x="316" y="8" width="796" height="262" rx="10"/>
+<text class="lab k" x="1100" y="30" text-anchor="end">Numbers zone</text>
+<text class="lab" x="1100" y="48" text-anchor="end">every figure comes from the model, the data,</text>
+<text class="lab" x="1100" y="64" text-anchor="end">the manager, or prices marked “simulated”</text>
+
+<g class="b"><rect x="10" y="122" width="140" height="56" rx="8"/><text x="80" y="146">Brand manager</text><text class="s" x="80" y="164">types a brief</text></g>
+<g class="b llm"><rect x="172" y="122" width="124" height="56" rx="8"/><text x="234" y="146">Brief parser</text><text class="s" x="234" y="164">budget, topic, audience</text></g>
+<g class="b"><rect x="330" y="24" width="120" height="48" rx="8"/><text x="390" y="44">Snapshot</text><text class="s" x="390" y="61">as of 2019-06-01</text></g>
+<g class="b"><rect x="330" y="122" width="120" height="56" rx="8"/><text x="390" y="146">Candidates</text><text class="s" x="390" y="164">topic fit, 5+ posts</text></g>
+<g class="b"><rect x="490" y="50" width="140" height="52" rx="8"/><text x="560" y="72">Influencer Intel</text><text class="s" x="560" y="89">views + 80% range</text></g>
+<g class="b"><rect x="490" y="124" width="140" height="52" rx="8"/><text x="560" y="146">Trend Scout</text><text class="s" x="560" y="163">rising / flat / falling</text></g>
+<g class="b"><rect x="490" y="198" width="140" height="52" rx="8"/><text x="560" y="220">Campaign Auditor</text><text class="s" x="560" y="237">pass / review / blocked</text></g>
+<g class="b"><rect x="670" y="122" width="120" height="56" rx="8"/><text x="730" y="146">Decide</text><text class="s" x="730" y="164">blocks out, score</text></g>
+<g class="b"><rect x="830" y="122" width="120" height="56" rx="8"/><text x="890" y="146">Optimiser</text><text class="s" x="890" y="164">exact, within budget</text></g>
+<g class="b"><rect x="990" y="122" width="116" height="56" rx="8"/><text x="1048" y="146">Plan</text><text class="s" x="1048" y="164">who, how much</text></g>
+
+<line class="a" marker-end="url(#ar2)" x1="152" y1="150" x2="170" y2="150"/>
+<line class="a" marker-end="url(#ar2)" x1="298" y1="150" x2="328" y2="150"/>
+<line class="a" marker-end="url(#ar2)" x1="390" y1="74" x2="390" y2="120"/>
+<line class="a" marker-end="url(#ar2)" x1="452" y1="56" x2="488" y2="70"/>
+<line class="a" marker-end="url(#ar2)" x1="452" y1="150" x2="488" y2="78"/>
+<line class="a" marker-end="url(#ar2)" x1="452" y1="150" x2="488" y2="150"/>
+<line class="a" marker-end="url(#ar2)" x1="452" y1="150" x2="488" y2="222"/>
+<line class="a" marker-end="url(#ar2)" x1="632" y1="76" x2="668" y2="146"/>
+<line class="a" marker-end="url(#ar2)" x1="632" y1="150" x2="668" y2="150"/>
+<line class="a" marker-end="url(#ar2)" x1="632" y1="224" x2="668" y2="154"/>
+<line class="a" marker-end="url(#ar2)" x1="792" y1="150" x2="828" y2="150"/>
+<line class="a" marker-end="url(#ar2)" x1="952" y1="150" x2="988" y2="150"/>
+
+<g class="b llm"><rect x="830" y="300" width="120" height="56" rx="8"/><text x="890" y="324">Explainer</text><text class="s" x="890" y="342">checks every number</text></g>
+<g class="b"><rect x="650" y="300" width="140" height="56" rx="8"/><text x="720" y="324">Manager screen</text><text class="s" x="720" y="342">plan, reasons, warnings</text></g>
+<g class="b llm"><rect x="470" y="300" width="140" height="56" rx="8"/><text x="540" y="324">Revision parser</text><text class="s" x="540" y="342">picks one intent</text></g>
+<g class="b"><rect x="650" y="400" width="140" height="52" rx="8"/><text x="720" y="422">Approve</text><text class="s" x="720" y="439">versioned, SQLite</text></g>
+
+<path class="a" marker-end="url(#ar2)" d="M1048,180 V328 H952"/>
+<line class="a" marker-end="url(#ar2)" x1="828" y1="328" x2="792" y2="328"/>
+<line class="a" marker-end="url(#ar2)" x1="648" y1="328" x2="612" y2="328"/>
+<line class="a" marker-end="url(#ar2)" x1="720" y1="358" x2="720" y2="398"/>
+<path class="a" marker-end="url(#ar2)" d="M540,298 V284 H880 V180"/>
+<text class="lab" x="540" y="378" text-anchor="middle">“Why not C?” · “Cut it to 6 lakh”</text>
+<text class="lab" x="1056" y="250" text-anchor="start">plan</text>
+<text class="lab" x="760" y="298" text-anchor="middle">re-solve, never rescale</text>
+</svg>
+</div>
+<figcaption>The LLM steps (dashed) sit at the edges: they turn words into a brief or an intent, and turn the plan back into words. The explainer rejects any reply containing a number not in the plan’s facts. A budget change or “why not C?” goes back to the optimiser for a fresh solve. None of this flow is built yet.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Three rules the boxes enforce</h2>
+<div class="rules">
+<div><h3>No peeking at the future</h3><p>A post’s features use only posts at least 30 days older and a subscriber count at least 7 days older. Tests check both rules on every row.</p></div>
+<div><h3>The LLM never makes a number</h3><p>Views, ranges, prices and budgets come from the model, the data, the manager or a labelled simulation. The LLM only parses and explains.</p></div>
+<div><h3>Creators stay anonymous</h3><p>Names, handles, channel IDs and URLs never reach the screen, logs, prompts or repo. Creators appear as C001, C002 and so on.</p></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Milestones</h2>
+<div class="ms" id="ms"></div>
+</div></section>
+
+<script>
+{
+const rows=[
+["Dec 29–30","Download, filter, features","Gate 1 passes","In progress",1],
+["Dec 31–Jan 1","Baselines, model, ranges","Metrics on Tune, one command","Not started"],
+["Jan 2","Agents, decision, optimiser","Section 14 tests pass","Not started"],
+["Jan 3","API, LLM parsing, screen","Brief to approval works locally","Not started"],
+["Jan 4","Freeze, test once, backtest, deploy","Live URL in a fresh browser","Not started"],
+["Jan 5","README, report, video","Clean-clone rerun succeeds","Not started"],
+["Jan 6","Buffer and submit","ZIP uploaded before 11:59 PM","Not started"]];
+document.getElementById("ms").innerHTML=rows.map(r=>`<div class="${r[4]?"now":""}"><b>${r[0]}</b><span>${r[1]}</span><span class="g">Gate: ${r[2]}</span><span class="st">${r[3]}</span></div>`).join("");
+}
+</script>
+</body>
+</html>
