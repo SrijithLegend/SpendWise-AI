@@ -11,8 +11,11 @@ def load_cfg():
 
 
 def price_inr(subs, pricing):
-    """SIMULATED price; NaN when no subscriber count is known before the planning date."""
-    p = np.round(np.asarray(subs, float) * pricing["rate_per_subscriber"] / pricing["round_to"]) * pricing["round_to"]
+    """SIMULATED price; NaN when no subscriber count is known before the planning date.
+    scheme "sqrt" (backtest sensitivity only): rate * sqrt(anchor * subs), equal to the linear price at anchor."""
+    s, r = np.asarray(subs, float), pricing["rate_per_subscriber"]
+    raw = r * np.sqrt(pricing["sqrt_anchor_subscribers"] * s) if pricing.get("scheme") == "sqrt" else r * s
+    p = np.round(raw / pricing["round_to"]) * pricing["round_to"]
     return np.where(np.isnan(p), np.nan, np.maximum(p, pricing["minimum"]))
 
 

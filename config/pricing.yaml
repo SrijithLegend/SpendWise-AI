@@ -2,3 +2,6 @@
 rate_per_subscriber: 0.5
 round_to: 5000
 minimum: 10000
+# Backtest pricing sensitivity only (README section 10); the app always uses the main rate above.
+sensitivity_rates: [0.25, 1.0]
+sqrt_anchor_subscribers: 100000  # square-root pricing gives the main-rate price at this size

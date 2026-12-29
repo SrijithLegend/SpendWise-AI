@@ -1,7 +1,7 @@
 """Required checks. python -m evaluation.run [--train] [--split tune|test] [--features PATH] [--out DIR]
 
 Test is run ONCE, after the model and policy are frozen (artifacts/FROZEN exists).
-Pending until later milestones: LLM-guess baseline (needs LLM layer), plan backtest (needs optimiser).
+The other two parts of the checks: python -m evaluation.llm_baseline, python -m evaluation.backtest.
 """
 import argparse
 import json
@@ -43,7 +43,7 @@ def run(split="tune", features=train.DEFAULT, out="reports", retrain=False):
     cov.to_csv(o / f"coverage_{split}.csv", index=False)
     (o / f"metrics_{split}.md").write_text(f"{head}\n\n## Point error\n\n{md_table(m)}\n\n"
                                            f"## 80% range coverage\n\n{md_table(cov)}\n\n"
-                                           "Pending: LLM-guess baseline (LLM layer), plan backtest (optimiser).\n")
+                                           "LLM-guess baseline: reports/llm_baseline_{split}.md. Plan backtest: reports/backtest.md.\n")
     print(head, "\n", m.round(4).to_string(index=False), "\n", cov.round(4).to_string(index=False))
     return m, cov
 

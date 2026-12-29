@@ -1,0 +1,101 @@
+"""LLM-guess baseline (README section 8, check 2).
+python -m evaluation.llm_baseline [--split test|tune] [--features PATH] [--out reports]
+
+A fixed, seeded subset of 200 posts. The LLM sees the same anonymised numbers the model gets (no IDs,
+names, titles or URLs) and guesses the view count. Raw answers are cached, so a rerun costs nothing and
+returns the same result. A reply that is not one non-negative whole number is counted as invalid.
+Every method is scored on the same rows: those where the LLM gave a valid reply.
+Calls the paid AI service once per uncached post. Test needs artifacts/FROZEN.
+"""
+import argparse
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from evaluation.baselines import baselines, metrics
+from evaluation.run import md_table
+from src.model import train
+from src.model.predict import ART, FEATURES, load, predict
+
+N, SEED = 200, 0
+SYSTEM = ("You forecast YouTube video views. You get anonymised numbers about one creator's history before an "
+          "upcoming post. Reply with one whole number: your best guess of that post's view count. No other text.")
+LEGEND = ("base = median views of the last 10 posts uploaded 30+ days before; spread_mad = volatility of log "
+          "views; trend = recent vs older log views; log_* values are natural logs; topic_* = post is on that "
+          "topic; topic_rel_* = creator's past views on that topic relative to usual; topic_support_* = past posts "
+          "on it; subs_missing = 1 when no subscriber count was known.")
+
+
+def subset(f: pd.DataFrame, split: str) -> pd.DataFrame:
+    d = f[f.split == split]
+    return d.sample(min(N, len(d)), random_state=SEED).sort_index()
+
+
+def prompt(r) -> str:
+    vals = {"base": round(float(r.base)), **{k: (None if pd.isna(getattr(r, k)) else round(float(getattr(r, k)), 4))
+                                              for k in FEATURES}}
+    return f"{LEGEND}\n\n{json.dumps(vals)}"
+
+
+def parse_views(raw: str):
+    s = raw.strip().replace(",", "")
+    return float(s) if re.fullmatch(r"\d+", s) else None
+
+
+def key(p: str) -> str:
+    return hashlib.sha1((SYSTEM + "\n" + p).encode()).hexdigest()
+
+
+def answers(prompts, llm, cache: Path) -> list[str]:
+    """Raw replies, from the cache when present; new replies are appended as they arrive."""
+    have = {}
+    if cache.exists():
+        have = {(j := json.loads(l))["key"]: j["raw"] for l in cache.read_text().splitlines() if l.strip()}
+    out = []
+    for p in prompts:
+        k = key(p)
+        if k not in have:
+            have[k] = llm.text(SYSTEM, p)  # an LLMError stops the run; a rerun resumes from the cache
+            with cache.open("a") as fh:
+                fh.write(json.dumps({"key": k, "raw": have[k]}) + "\n")
+        out.append(have[k])
+    return out
+
+
+def run(split="test", features=train.DEFAULT, out="reports", llm=None):
+    if split == "test" and not (ART / "FROZEN").exists():
+        raise SystemExit("Refusing Test: run it once, after freezing model and policy (create artifacts/FROZEN).")
+    if llm is None:
+        from src.llm.client import Client
+        llm = Client()
+    d = subset(pd.read_parquet(features), split)
+    o = Path(out)
+    o.mkdir(parents=True, exist_ok=True)
+    raw = answers([prompt(r) for r in d.itertuples()], llm, o / f"llm_baseline_cache_{split}.jsonl")
+    guess = np.array([parse_views(x) for x in raw], dtype=float)
+    ok = ~np.isnan(guess)
+    model, q = load()
+    v = d[ok]
+    rows = [{"method": "influencer_intel", **metrics(v.views, predict(v, model, q).point, v.base)},
+            {"method": "llm_guess", **metrics(v.views, guess[ok], v.base)}]
+    rows += [{"method": k, **metrics(v.views, x, v.base)} for k, x in baselines(v).items()]
+    m = pd.DataFrame(rows)
+    head = (f"Split: {split} | seeded subset: {len(d)} posts (seed {SEED}) | valid LLM replies: {int(ok.sum())} | "
+            f"invalid: {int((~ok).sum())} | all methods scored on the {int(ok.sum())} valid rows")
+    m.to_csv(o / f"llm_baseline_{split}.csv", index=False)
+    (o / f"llm_baseline_{split}.md").write_text(f"{head}\n\n{md_table(m)}\n")
+    print(head, "\n", m.round(4).to_string(index=False))
+    return m, int((~ok).sum())
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--split", default="test", choices=["tune", "test"])
+    ap.add_argument("--features", default=train.DEFAULT)
+    ap.add_argument("--out", default="reports")
+    a = ap.parse_args()
+    run(a.split, a.features, a.out)
