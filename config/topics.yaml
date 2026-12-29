@@ -1,6 +1,6 @@
 # Topic flags: a post has the topic if any keyword matches its title or tags
 # (lowercase, whole-word / whole-phrase match). Edit here, never in code.
-skincare: [skincare, skin care, skin routine, moisturizer, moisturiser, serum, cleanser, acne, toner, retinol, face wash, exfoliat, spf, sunscreen, sunblock, dry skin, oily skin, pimple]
+skincare: [skincare, skin care, skin routine, moisturizer, moisturiser, serum, cleanser, acne, toner, retinol, face wash, exfoliate, exfoliating, exfoliation, spf, sunscreen, sunblock, dry skin, oily skin, pimple]
 sunscreen: [sunscreen, sunblock, spf, sun cream, sun protection, sunburn, uv protection]
 college_student: [college, student, students, dorm, university, campus, uni, back to school, freshman, exam]
-budget: [budget, cheap, affordable, drugstore, under $, dollar store, low cost, inexpensive, broke, save money]
+budget: [budget, cheap, affordable, drugstore, dollar store, low cost, inexpensive, save money]
