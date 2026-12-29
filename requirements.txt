@@ -1,0 +1,12 @@
+pandas==3.1.2
+pyarrow==27.0.0
+numpy==2.4.6
+scikit-learn==1.9.1
+fastapi==0.170.1
+uvicorn==0.58.0
+pydantic==2.14.4
+pytest==9.2.0
+pyyaml==6.0.5
+orjson==3.13.0  # fast line-by-line parsing of the 13.6 GB jsonl
+requests==2.34.2  # resumable dataset download
+python-dotenv==1.2.5  # load LLM key from .env
