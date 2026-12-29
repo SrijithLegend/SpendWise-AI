@@ -59,4 +59,5 @@ def run(videos="data/interim/videos.parquet", subs="data/interim/subs.parquet",
 
 
 if __name__ == "__main__":
-    run()
+    if not run()["passed"]:
+        raise SystemExit("Gate 1 FAILED: see reports/data_gate.json. Stop here; do not model.")
