@@ -1,0 +1,4 @@
+# SIMULATED prices (no real rate card). price = subscribers_asof * rate, rounded to round_to, at least minimum.
+rate_per_subscriber: 0.5
+round_to: 5000
+minimum: 10000

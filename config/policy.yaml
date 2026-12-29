@@ -1,0 +1,7 @@
+risk_weight: 0.25        # policy value = point - risk_weight * (point - low); a preference score, NOT predicted views
+review_factor: 0.9       # value multiplier when the auditor says "review"
+trend_tiebreak: 0.015    # +/-1.5% for creators on a rising/falling topic: can only flip choices within ~3%
+unit_inr: 5000           # knapsack money unit
+pool: {min_posts: 5, min_topic_posts: 3}  # "topic fit" = same bar as the auditor
+trend: {recent_weeks: 4, previous_weeks: 8, rising_ratio: 1.1, falling_ratio: 0.9, min_creators: 5, min_topic_posts: 30}
+auditor: {z_review: 5.0, min_topic_posts: 3, recent_posts: 5, sub_weeks: 26}
