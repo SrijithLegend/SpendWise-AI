@@ -42,3 +42,7 @@ def test_test_split_refused_before_freeze(tmp_path, monkeypatch):
     monkeypatch.setattr(ev, "ART", tmp_path)
     with pytest.raises(SystemExit):
         ev.run(split="test")
+
+
+def test_scale_is_volatility_plus_constant():
+    assert np.allclose(P.scale(pd.DataFrame({"spread_mad": [0.0, 0.5]})), [0.6, 1.1])

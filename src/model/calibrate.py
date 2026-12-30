@@ -7,7 +7,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from src.model.predict import ART, S_FLOOR, X, scale
+from src.model.predict import ART, S_ADD, X, scale
 
 LEVEL = 0.80
 
@@ -24,7 +24,7 @@ def run(features="data/processed/features.parquet"):
     c = f[f.split == "calibrate"]
     m = joblib.load(ART / "intel.joblib")
     q = conformal_q(np.abs(c.y - m.predict(X(c))) / scale(c))
-    out = {"q": q, "level": LEVEL, "s_floor": S_FLOOR, "n_calibrate": len(c), "data_path": str(features)}
+    out = {"q": q, "level": LEVEL, "s_add": S_ADD, "n_calibrate": len(c), "data_path": str(features)}
     (ART / "calibration.json").write_text(json.dumps(out, indent=2))
     print(out)
     return out

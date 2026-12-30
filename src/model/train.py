@@ -36,6 +36,7 @@ def fit(train, **params):
 
 
 def run(features=DEFAULT):
+    rev = code_rev()  # at the start: edits made while training must not relabel the model
     f = pd.read_parquet(features)
     tr, tu = f[f.split == "train"], f[f.split == "tune"]
     results = []
@@ -49,7 +50,7 @@ def run(features=DEFAULT):
     ART.mkdir(exist_ok=True)
     joblib.dump(best["model"], ART / "intel.joblib")
     meta = {"params": best["params"], "tune_mae_log": best["tune_mae_log"], "features": FEATURES,
-            "data_path": str(features), "data_md5": file_md5(features), "code_rev": code_rev(),
+            "data_path": str(features), "data_md5": file_md5(features), "code_rev": rev,
             "seed": SEED, "n_train": len(tr), "n_tune": len(tu),
             "grid": [{k: r[k] for k in ("params", "tune_mae_log")} for r in results]}
     (ART / "intel_meta.json").write_text(json.dumps(meta, indent=2))

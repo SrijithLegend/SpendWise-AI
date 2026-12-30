@@ -121,7 +121,8 @@ Tune a small grid (depth, learning rate, iterations, min samples per leaf) on Tu
 Save the model, feature list, data hash and code revision to `artifacts/`.
 
 ### Range (80%, scaled by creator volatility)
-    s      = max(MAD of creator's recent log views, 0.2)
+    s      = MAD of creator's recent log views + 0.6
+             (was max(MAD, 0.2): on Tune that covered 66% for steady creators and 92% for volatile ones)
     score  = |y - y_hat| / s                 on the Calibrate split
     q      = score at rank ceil((n + 1) * 0.80)
     low    = (base + 1) * exp(y_hat - q * s) - 1

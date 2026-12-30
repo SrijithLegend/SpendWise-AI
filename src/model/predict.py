@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 ART = Path("artifacts")
-S_FLOOR = 0.2
+S_ADD = 0.6  # chosen on Tune for even coverage across steady and volatile creators
 MIN_POSTS = 5
 FEATURES = ["log_base", "spread_mad", "trend", "hist_count", "like_view", "days_since_last",
             "posts_30d", "posts_90d", "log_subs", "subs_growth_4w", "subs_growth_12w",
@@ -28,8 +28,8 @@ def X(df):
 
 
 def scale(df):
-    """Creator volatility s = max(MAD of recent log views, 0.2)."""
-    return np.maximum(df.spread_mad.to_numpy(float), S_FLOOR)
+    """Creator volatility s = MAD of recent log views + 0.6."""
+    return df.spread_mad.to_numpy(float) + S_ADD
 
 
 def load():
