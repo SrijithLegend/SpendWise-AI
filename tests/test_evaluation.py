@@ -126,3 +126,17 @@ def test_llm_baseline_gives_up_when_everything_fails(tmp_path):
     with pytest.raises(LLMError, match="requests failed"):
         L.answers([str(i) for i in range(200)], llm, tmp_path / "c.jsonl")
     assert llm.calls < 200
+
+
+def test_breakdown_interval_and_trend_check():
+    from evaluation import breakdown as B
+    rng = np.random.default_rng(0)
+    e = pd.DataFrame({"channel_id": np.repeat(np.arange(50), 4), "median": 1.0, "model": 1.0 + rng.normal(-.2, .05, 200)})
+    lo, hi = B.interval(e, 200)
+    assert lo < (e.model - e["median"]).mean() < hi < 0
+    days = pd.date_range("2018-01-01", "2018-12-31")
+    d = pd.DataFrame({"upload_date": np.repeat(days, 20)})
+    for k in B.TOPICS:
+        d[f"topic_{k}"] = (np.arange(len(d)) % 20) < 5  # a constant share: always flat, no error either way
+    r = B.trend_check(d, {"rising_ratio": 1.1, "falling_ratio": .9}, until="2018-12-01")
+    assert (r.status == "flat").all() and r.err_no_change.max() < 1e-12 and r.date.max() + pd.Timedelta(weeks=4) <= pd.Timestamp("2018-12-01")
