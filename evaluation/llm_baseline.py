@@ -70,8 +70,9 @@ def run(split="test", features=train.DEFAULT, out="reports", llm=None):
     if split == "test" and not (ART / "FROZEN").exists():
         raise SystemExit("Refusing Test: run it once, after freezing model and policy (create artifacts/FROZEN).")
     if llm is None:
-        from src.llm.client import Client
+        from src.llm.client import Client, MODEL
         llm = Client()
+        llm.name = MODEL
     d = subset(pd.read_parquet(features), split)
     o = Path(out)
     o.mkdir(parents=True, exist_ok=True)
@@ -84,7 +85,7 @@ def run(split="test", features=train.DEFAULT, out="reports", llm=None):
             {"method": "llm_guess", **metrics(v.views, guess[ok], v.base)}]
     rows += [{"method": k, **metrics(v.views, x, v.base)} for k, x in baselines(v).items()]
     m = pd.DataFrame(rows)
-    head = (f"Split: {split} | seeded subset: {len(d)} posts (seed {SEED}) | valid LLM replies: {int(ok.sum())} | "
+    head = (f"LLM: {getattr(llm, 'name', 'test stand-in')} | Split: {split} | seeded subset: {len(d)} posts (seed {SEED}) | valid LLM replies: {int(ok.sum())} | "
             f"invalid: {int((~ok).sum())} | all methods scored on the {int(ok.sum())} valid rows")
     m.to_csv(o / f"llm_baseline_{split}.csv", index=False)
     (o / f"llm_baseline_{split}.md").write_text(f"{head}\n\n{md_table(m)}\n")

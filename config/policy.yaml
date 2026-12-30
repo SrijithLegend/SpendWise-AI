@@ -2,6 +2,8 @@ risk_weight: 0.25        # policy value = point - risk_weight * (point - low); a
 review_factor: 0.9       # value multiplier when the auditor says "review"
 trend_tiebreak: 0.015    # +/-1.5% for creators on a rising/falling topic: can only flip choices within ~3%
 unit_inr: 5000           # knapsack money unit
-pool: {min_posts: 5, min_topic_posts: 3}  # "topic fit" = same bar as the auditor
+# "topic fit" = 10+ past posts on the brief's topics (same bar as the auditor) and, when the brief has a product
+# topic, 3+ posts on a product topic. Chosen on 2018-11, 2018-12 and 2019-01 planning dates; Test untouched.
+pool: {min_posts: 5, min_topic_posts: 10, min_product_posts: 3, product_topics: [skincare, sunscreen]}
 trend: {recent_weeks: 4, previous_weeks: 8, rising_ratio: 1.1, falling_ratio: 0.9, min_creators: 5, min_topic_posts: 30}
-auditor: {z_review: 5.0, min_topic_posts: 3, recent_posts: 5, sub_weeks: 26}
+auditor: {z_review: 5.0, min_topic_posts: 10, recent_posts: 5, sub_weeks: 26}

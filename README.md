@@ -176,7 +176,8 @@ a warning. A rising trend never overrides an audit block. Log which rule changed
   This is a preference score. Never label it predicted views.
 - Exact 0/1 knapsack (dynamic programming, Rs 5,000 units), one post per creator. Never exceed budget.
   Unspent money is allowed.
-- Candidate pool: creators with topic fit and 5+ eligible posts as of the planning date.
+- Candidate pool: creators with topic fit and 5+ eligible posts as of the planning date. Topic fit = 10+ past posts
+  on the brief's topics and, for skincare or sunscreen campaigns, 3+ posts on skincare or sunscreen.
 - "Why not C?": force C in, re-solve the rest, show what it displaces. If C is blocked or
   unaffordable, say so and offer the closest substitute.
 - A budget change re-runs the optimiser. Never scale the old plan.

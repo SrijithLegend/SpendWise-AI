@@ -68,13 +68,21 @@ def snapshot(v, subs, T):
     return c.drop(columns=["channel_id"]).reset_index(drop=True), trend.run(v, T, policy["trend"])
 
 
+def topic_fit(c, topics, pool) -> pd.Series:
+    """Enough past posts on the brief's topics, including some on the product itself, not only on the audience."""
+    ok = c[[f"topic_support_{k}" for k in topics]].sum(axis=1) >= pool["min_topic_posts"]
+    if set(topics) & set(pool["product_topics"]):
+        ok &= c[[f"topic_support_{k}" for k in pool["product_topics"]]].max(axis=1) >= pool["min_product_posts"]
+    return ok
+
+
 def build_table(snap, trend_r, T, topics, exclusions, model, q, duration_bucket=1):
     """Brief -> candidate pool -> three agents -> decision table. Returns (table, agent reports)."""
     from src.agents import auditor, intel
     from src.data.features import TOPICS
     policy, pricing = load_cfg()
     c = snap.assign(duration_bucket=duration_bucket, **{f"topic_{k}": k in topics for k in TOPICS})
-    c = c[c[[f"topic_support_{k}" for k in topics]].sum(axis=1) >= policy["pool"]["min_topic_posts"]].reset_index(drop=True)
+    c = c[topic_fit(c, topics, policy["pool"])].reset_index(drop=True)
     preds, intel_r = intel.run(c, model, q, T)
     audit_r = auditor.run(c, topics, exclusions, policy["auditor"], T)
     t = decide(c, preds, trend_r, audit_r, topics, policy, pricing)

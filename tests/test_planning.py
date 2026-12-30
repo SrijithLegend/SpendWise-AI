@@ -124,3 +124,13 @@ def test_trend_rising_requires_five_creators():
 def test_best_alternative_is_cheapest_swap_not_biggest_name():
     # Plan = C000 + C001. C002 has the biggest unselected value but would displace both; C003 is the true runner-up.
     assert O.plan(table([100, 90, 120, 85], [10000, 10000, 20000, 10000]), 20000)["best_alternative"] == "C003"
+
+
+def test_topic_fit_needs_product_posts_only_for_product_campaigns():
+    from src.planning.decide import topic_fit
+    pool = {"min_topic_posts": 10, "min_product_posts": 3, "product_topics": ["skincare", "sunscreen"]}
+    c = pd.DataFrame({"topic_support_skincare": [0, 3, 2, 9], "topic_support_sunscreen": [0, 0, 3, 0],
+                      "topic_support_college_student": [40, 7, 7, 0], "topic_support_budget": [0, 0, 0, 0]})
+    assert topic_fit(c, ["skincare", "college_student"], pool).tolist() == [False, True, False, False]
+    assert topic_fit(c, ["skincare", "sunscreen", "college_student"], pool).tolist() == [False, True, True, False]
+    assert topic_fit(c, ["college_student"], pool).tolist() == [True, False, False, False]
