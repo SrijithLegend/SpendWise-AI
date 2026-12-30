@@ -189,6 +189,7 @@ a warning. A rising trend never overrides an audit block. Log which rule changed
   exclusions, timing, inferred_fields. Handle "10 lakh", "6L", "Rs 10,00,000".
   Validate the amount in Python. If budget is missing, ask. Ask only if the answer changes the plan.
 - Revision parser returns one intent: `change_budget | why_not | exclude | include | change_brief | approve | unclear`.
+- Plain commands ("Why not C012?", "Cut it to 6 lakh") are matched in Python first; only other messages go to the LLM.
 - Explainer receives only aliases and validated facts. Reject any reply containing a number not in
   those facts and use a template sentence instead.
 - LLM failure: keep the last plan, show a clear message. Never make up a plan.

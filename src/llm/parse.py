@@ -112,8 +112,25 @@ def parse_brief(text: str, llm) -> Brief:
     return b
 
 
+ALIAS = r"(?P<alias>c\d+)"
+QUICK = [("why_not", rf"why not {ALIAS}"), ("exclude", rf"(?:remove|drop|exclude) {ALIAS}"),
+         ("include", rf"(?:include|add) {ALIAS}"), ("approve", r"approve(?: it| the plan| this plan)?"),
+         ("change_budget", r"(?:cut|reduce|increase|raise|change|set) (?:it|the budget|budget) to "
+                           r"(?P<budget>(?:rs\.? ?|₹ ?)?\d[\d,.]* ?(?:lakhs?|lacs?|crores?|cr|thousand|k|l)?)")]
+
+
+def quick_revision(text: str) -> RevisionDraft | None:
+    """Plain commands ("Why not C012?", "Cut it to 6 lakh") need no AI call. Anything else returns None."""
+    t = re.sub(r"\s+", " ", text).strip(" .!?")
+    for intent, pattern in QUICK:
+        if m := re.fullmatch(pattern, t, re.I):
+            g = m.groupdict()
+            return RevisionDraft(intent=intent, alias=g.get("alias"), budget_text=g.get("budget"), brief_change=None)
+    return None
+
+
 def parse_revision(text: str, llm, known_aliases) -> dict:
-    d = llm.structured(REVISION_SYSTEM, text, RevisionDraft)
+    d = quick_revision(text) or llm.structured(REVISION_SYSTEM, text, RevisionDraft)
     out = {"intent": d.intent}
     if d.intent in ("why_not", "exclude", "include"):
         m = re.fullmatch(r"[cC](\d+)", (d.alias or "").strip())

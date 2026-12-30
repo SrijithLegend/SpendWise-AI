@@ -129,3 +129,18 @@ def test_client_timeout_is_llm_error(monkeypatch):
     monkeypatch.setattr(c.requests, "post", slow)
     with pytest.raises(LLMError, match="too long"):
         client.structured("s", "u", RevisionDraft, timeout=10)
+
+
+def test_plain_commands_skip_the_llm_and_others_do_not():
+    from src.llm.parse import quick_revision
+    rev = lambda text: parse_revision(text, None, ["C012", "C10492"])  # llm=None: any AI call would crash
+    assert rev("Why not C10492?") == {"intent": "why_not", "alias": "C10492"}
+    assert rev("remove  c12") == {"intent": "exclude", "alias": "C012"}
+    assert rev("Include C012") == {"intent": "include", "alias": "C012"}
+    assert rev("Cut it to 6 lakh") == {"intent": "change_budget", "budget_inr": 600_000}
+    assert rev("Set the budget to Rs 7,50,000.") == {"intent": "change_budget", "budget_inr": 750_000}
+    assert rev("Approve") == {"intent": "approve"}
+    assert rev("why not C999?")["intent"] == "unclear"
+    for text in ("cut it by 2 lakh", "don't approve", "why not C012 instead of C10492?", "cut it to 6 lakh and drop C012",
+                 "cut it to $5000", "approve if C012 is out"):
+        assert quick_revision(text) is None

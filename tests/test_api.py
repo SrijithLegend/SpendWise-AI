@@ -83,8 +83,10 @@ def test_llm_failure_keeps_last_plan(client):
     c, llm, _ = client
     p = c.post("/plans", json={"brief": "Sunscreen for students, Rs 10 lakh"}).json()
     llm.fail = True
-    r = c.post(f"/plans/{p['plan_id']}/revise", json={"message": "cut it to 6 lakh"}).json()
+    r = c.post(f"/plans/{p['plan_id']}/revise", json={"message": "we lost some money, only 6 lakh now"}).json()
     assert r["status"] == "error" and "unchanged" in r["error"] and r["plan"]["version"] == 1
+    r = c.post(f"/plans/{p['plan_id']}/revise", json={"message": "cut it to 6 lakh"}).json()  # plain: no AI needed
+    assert r["status"] == "ok" and r["version"] == 2 and r["budget"] == 600_000
     assert c.post("/plans", json={"brief": "Sunscreen, Rs 10 lakh"}).status_code == 503
 
 
