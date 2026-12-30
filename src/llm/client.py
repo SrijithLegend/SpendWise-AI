@@ -68,5 +68,5 @@ class Client:
         except ValidationError as e:
             raise LLMError("The AI service returned an unreadable answer.") from e
 
-    def text(self, system: str, user: str) -> str:
-        return self._call(system, user)
+    def text(self, system: str, user: str, timeout: float = 30) -> str:
+        return self._call(system, user, timeout)

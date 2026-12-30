@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -18,10 +19,12 @@ import pandas as pd
 
 from evaluation.baselines import baselines, metrics
 from evaluation.run import md_table
+from src.llm.client import LLMError
 from src.model import train
 from src.model.predict import ART, FEATURES, load, predict
 
 N, SEED = 200, 0
+WORKERS, MAX_FAILED = 4, 8  # requests at once; failures before giving up on this run
 SYSTEM = ("You forecast YouTube video views. You get anonymised numbers about one creator's history before an "
           "upcoming post. Reply with one whole number: your best guess of that post's view count. No other text.")
 LEGEND = ("base = median views of the last 10 posts uploaded 30+ days before; spread_mad = volatility of log "
@@ -55,15 +58,25 @@ def answers(prompts, llm, cache: Path) -> list[str]:
     have = {}
     if cache.exists():
         have = {(j := json.loads(l))["key"]: j["raw"] for l in cache.read_text().splitlines() if l.strip()}
-    out = []
-    for p in prompts:
-        k = key(p)
-        if k not in have:
-            have[k] = llm.text(SYSTEM, p)  # an LLMError stops the run; a rerun resumes from the cache
+    failed = []
+    with ThreadPoolExecutor(WORKERS) as ex:
+        jobs = {ex.submit(llm.text, SYSTEM, p, timeout=120): key(p) for p in dict.fromkeys(prompts) if key(p) not in have}
+        for j in as_completed(jobs):
+            if j.cancelled():
+                continue
+            try:
+                raw = j.result()
+            except LLMError as e:
+                failed.append(e)
+                if len(failed) == MAX_FAILED:
+                    ex.shutdown(wait=False, cancel_futures=True)
+                continue
+            have[jobs[j]] = raw
             with cache.open("a") as fh:
-                fh.write(json.dumps({"key": k, "raw": have[k]}) + "\n")
-        out.append(have[k])
-    return out
+                fh.write(json.dumps({"key": jobs[j], "raw": raw}) + "\n")
+    if failed:  # no result from a partial set; a rerun asks only for the missing replies
+        raise LLMError(f"{len(failed)} requests failed, last: {failed[-1]} Rerun to resume from the cache.")
+    return [have[key(p)] for p in prompts]
 
 
 def run(split="test", features=train.DEFAULT, out="reports", llm=None):

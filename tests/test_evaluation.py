@@ -63,7 +63,7 @@ class Fake:
     def __init__(self, replies):
         self.replies, self.calls = replies, 0
 
-    def text(self, system, user):
+    def text(self, system, user, timeout=None):
         self.calls += 1
         return self.replies[(self.calls - 1) % len(self.replies)]
 
@@ -79,6 +79,7 @@ def test_llm_baseline_cached_seeded_and_counts_invalid(tmp_path, monkeypatch):
     p = tmp_path / "f.parquet"
     features().to_parquet(p)
     monkeypatch.setattr(L, "load", lambda: (None, 1.0))
+    monkeypatch.setattr(L, "WORKERS", 1)  # the stand-in replies in call order
     monkeypatch.setattr(L, "predict", lambda d, m, q: pd.DataFrame({"point": d.base.to_numpy()}))
     llm = Fake(["1,000", "no idea"])
     m, invalid = L.run("tune", p, tmp_path, llm)
@@ -92,3 +93,21 @@ def test_llm_baseline_cached_seeded_and_counts_invalid(tmp_path, monkeypatch):
 def test_llm_prompt_has_no_identities():
     p = L.prompt(next(features(1).itertuples()))
     assert "secret" not in p and "UC" not in p
+
+
+def test_llm_baseline_failures_keep_good_replies_and_give_no_result(tmp_path):
+    from src.llm.client import LLMError
+
+    class Flaky:
+        down = True
+
+        def text(self, system, user, timeout=None):
+            if self.down and user == "b":
+                raise LLMError("slow.")
+            return user.upper()
+    llm, cache = Flaky(), tmp_path / "c.jsonl"
+    with pytest.raises(LLMError, match="1 requests failed"):
+        L.answers(["a", "b", "c"], llm, cache)
+    assert len(cache.read_text().splitlines()) == 2
+    llm.down = False
+    assert L.answers(["a", "b", "c", "a"], llm, cache) == ["A", "B", "C", "A"]
