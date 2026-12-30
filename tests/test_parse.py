@@ -61,58 +61,60 @@ def test_schemas_forbid_extra_fields():
 
 
 def fake_post(monkeypatch, *replies):
-    """Gemini stand-in: each reply is (status, json). Returns the list of requests sent."""
+    """Groq stand-in: each reply is (status, json[, headers]). Returns the list of requests sent."""
     from src.llm import client as c
     sent, left = [], list(replies)
 
     def post(url, json, headers, timeout):
         sent.append(json)
-        status, data = left.pop(0)
-        return type("R", (), {"status_code": status, "ok": status < 400, "json": lambda self: data})()
+        status, data, *h = left.pop(0)
+        return type("R", (), {"status_code": status, "ok": status < 400, "headers": h[0] if h else {}, "json": lambda self: data})()
     monkeypatch.setattr(c.requests, "post", post)
     monkeypatch.setattr(c.time, "sleep", lambda s: None)
     client = c.Client()
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
     return client, sent
 
 
 def reply(text):
-    return 200, {"steps": [{"type": "thought"}, {"type": "model_output", "content": [{"type": "text", "text": text}]}]}
+    return 200, {"choices": [{"message": {"role": "assistant", "content": text}}]}
 
 
 def test_client_missing_or_rejected_key_is_llm_error(monkeypatch):
-    client, sent = fake_post(monkeypatch, (401, {"error": {"code": "authentication", "message": "x"}}))
+    client, sent = fake_post(monkeypatch, (401, {"error": {"code": "invalid_api_key", "message": "Invalid API Key"}}))
     with pytest.raises(LLMError, match="not accepted"):
         client.text("s", "u")
-    real = [{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}]
-    client, sent = fake_post(monkeypatch, (400, real))  # the shape the live service actually returned
-    with pytest.raises(LLMError, match="not accepted"):
-        client.text("s", "u")
-    monkeypatch.delenv("GEMINI_API_KEY")
+    monkeypatch.delenv("GROQ_API_KEY")
     with pytest.raises(LLMError, match="not configured"):
         client.text("s", "u")
     assert len(sent) == 1  # nothing is sent without a key
 
 
-def test_client_retries_temporary_errors_only(monkeypatch):
+def test_client_retries_temporary_errors_and_switches_model_at_a_limit(monkeypatch):
     client, sent = fake_post(monkeypatch, (503, {}), reply(" 42 "))
     assert client.text("s", "u") == "42" and len(sent) == 2
-    used_up = (429, {"error": {"code": "quota_exceeded"}})
-    client, sent = fake_post(monkeypatch, used_up, reply("a"), reply("b"))
-    assert client.text("s", "u") == "a" and client.text("s", "u") == "b"  # the second model takes over
-    assert [x["model"] for x in sent] == [client.models[0], client.models[1], client.models[1]]
-    live = {"error": {"code": "too_many_requests", "message": "Rate limit exceeded for model gemini-helium (limit: 20 requests per day on Free Tier)."}}
-    client, sent = fake_post(monkeypatch, (429, live), used_up)  # what the live service sends for a used-up day
-    with pytest.raises(LLMError, match="daily limit"):
-        client.text("s", "u")
+    day = (429, {"error": {"message": "Rate limit reached on requests per day (RPD): Limit 100"}}, {"retry-after": "700"})
+    minute = (429, {"error": {"message": "Rate limit reached on tokens per minute (TPM)"}}, {"retry-after": "7"})
+    for limit in (day, minute):
+        client, sent = fake_post(monkeypatch, limit, reply("a"), reply("b"))
+        assert client.text("s", "u") == "a" and client.text("s", "u") == "b"  # the second model takes over
+        assert [x["model"] for x in sent] == [client.models[0], client.models[1], client.models[1]]
+    client, sent = fake_post(monkeypatch, day, day)
+    for _ in range(2):  # the second time, both models are resting and nothing is sent
+        with pytest.raises(LLMError, match="daily limit"):
+            client.text("s", "u")
     assert len(sent) == 2
+    client, sent = fake_post(monkeypatch, day, minute)
+    with pytest.raises(LLMError, match="in a minute"):
+        client.text("s", "u")
 
 
 def test_client_structured_output_is_validated(monkeypatch):
     good = '{"intent": "approve", "alias": null, "budget_text": null, "brief_change": null}'
     client, sent = fake_post(monkeypatch, reply(good), reply('{"intent": "buy_everything"}'), reply(""))
     assert client.structured("s", "u", RevisionDraft).intent == "approve"
-    assert sent[0]["response_format"]["schema"]["type"] == "object" and sent[0]["store"] is False
+    asked = sent[0]["response_format"]["json_schema"]
+    assert asked["strict"] is True and asked["schema"]["type"] == "object"
     for match in ("unreadable", "empty"):
         with pytest.raises(LLMError, match=match):
             client.structured("s", "u", RevisionDraft)

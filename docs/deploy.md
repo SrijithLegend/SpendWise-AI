@@ -26,7 +26,7 @@ require a paid plan for protected or Docker Spaces, so check its current prices 
    hf upload YOUR-NAME/spendwise-ai path/to/folder . --type space
    ```
 
-4. **Add the AI key.** In the Space, open Settings, then "Variables and secrets", and add a secret called `GEMINI_API_KEY`.
+4. **Add the AI key.** In the Space, open Settings, then "Variables and secrets", and add a secret called `GROQ_API_KEY`.
 5. **Check it in a private browser window:** make a plan, ask "Why not" about a creator, cut the budget, approve, and reload.
 
 A Space without paid storage forgets saved plans when it restarts. A sleeping Space takes a while to wake, so open it shortly

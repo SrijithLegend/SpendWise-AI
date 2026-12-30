@@ -87,14 +87,18 @@ Every answer has a `status`: `ok`, `needs_input`, `answer`, `approved` or `error
 - **A failed change** leaves the last plan on screen and says so.
 - **Every version is saved in SQLite**, so a restart loses nothing, as long as the host keeps the file.
 
-## Using Gemini, and coping without it
+## Using the language model, and coping without it
 
-Gemini reads briefs, understands free-form replies, words the reasons and answers questions about a plan. In our testing,
-replies took from 2 to more than 50 seconds, so the app never waits for it needlessly:
+GPT-OSS 120B, an open model run by Groq, reads briefs, understands free-form replies, words the reasons and answers questions
+about a plan. In our testing it replied in 1 to 2 seconds. The app still never waits for it needlessly:
 
 - The plan appears with plain reasons first. AI wording replaces them when it arrives.
 - Plain commands ("Why not C4221?", "Cut it to 6 lakh", "Undo", "What could make this wrong?") are handled in Python.
-- If the first model's free daily limit is used up, a second model takes over for an hour before the first is tried again.
+- If that model reaches a limit, the smaller GPT-OSS 20B takes over until the first is available again. In December 2026 Groq
+  listed 100 requests a day and 8,000 tokens a minute for each.
+- Its wording is checked in Python. A reason is replaced by a plain one if it has a number that is not in the evidence, spells
+  a number out, says "above" or "below" wrongly, or talks about things the data cannot show, such as engagement. An answer
+  with an unknown number or creator gets one more try, then a plain refusal.
 - If the service is down, the manager can fill in a form instead, and the last plan stays as it was.
 - Questions about sales always get the same honest answer from Python: this data cannot say.
 

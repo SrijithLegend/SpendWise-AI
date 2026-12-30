@@ -77,8 +77,8 @@ python3.11 -m venv .venv
 
 The demo runs the real app on **invented creators**, so its numbers mean nothing. The page says so too.
 
-**Want to type a brief in your own words?** Get a [Gemini API key](https://aistudio.google.com/apikeys). Copy `.env.example`
-to a new file called `.env`, paste the key after `GEMINI_API_KEY=`, and start the demo again. Never share or commit `.env`.
+**Want to type a brief in your own words?** Get a free [Groq API key](https://console.groq.com/keys). Copy `.env.example`
+to a new file called `.env`, paste the key after `GROQ_API_KEY=`, and start the demo again. Never share or commit `.env`.
 
 <details>
 <summary><b>Something went wrong?</b></summary>
@@ -113,7 +113,7 @@ On macOS or Linux, start the command with `.venv/bin/python`. With Docker instea
 
 ```bash
 docker build -t spendwise .
-docker run -p 7860:7860 -e GEMINI_API_KEY=your-key spendwise
+docker run -p 7860:7860 -e GROQ_API_KEY=your-key spendwise
 ```
 
 To put it online, follow the [deployment guide](docs/deploy.md).
@@ -124,7 +124,7 @@ To put it online, follow the [deployment guide](docs/deploy.md).
 <img src="docs/images/architecture.svg" alt="How the parts of SpendWise AI fit together" width="820">
 </div>
 
-1. **Read the brief.** A language model (Gemini) picks out the product, audience and budget words. Python does the arithmetic.
+1. **Read the brief.** A language model (GPT-OSS, run by Groq) picks out the product, audience and budget words. Python does the arithmetic.
 2. **Forecast views.** A model trained on 1.33 million real YouTube posts predicts each creator's next post, with a range.
 3. **Check each creator.** Two helpers look for unusual numbers, weak topic fit, excluded words, and rising or falling topics.
 4. **Spend the budget.** An exact optimiser finds the best set of creators for the money. It does not guess.
@@ -159,8 +159,8 @@ most-subscribed creators the budget allowed. It won all four dates under each of
   against 185 lakh ([details](reports/pretest.md)). Credit the backtest win to the whole planner, not to the model.
 - **That the backtest was a hard contest.** Buying the biggest names is an easy plan to beat. On one date, at the main price,
   neither of its two creators posted.
-- **That it clearly beats asking an AI to guess.** On 200 posts, our model had the lower average and relative errors, but
-  Gemini had the lower middle error. The plain median had the best relative error of all ([details](reports/llm_baseline_test.md)).
+- **That it clearly beats asking an AI to guess.** We tested against Gemini, which the app used at the time. On 200 posts, our
+  model had the lower average and relative errors, but Gemini had the lower middle error. The plain median had the best relative error of all ([details](reports/llm_baseline_test.md)).
 
 More: [forecast test](reports/metrics_test.md), [plan backtest](reports/backtest.md), [five-page report](reports/SpendWise_AI_Report.pdf).
 
@@ -183,7 +183,7 @@ More: [forecast test](reports/metrics_test.md), [plan backtest](reports/backtest
 | [src/agents/](src/agents) | The forecaster, trend and checking helpers |
 | [src/model/](src/model) | Training the model and sizing its ranges |
 | [src/data/](src/data) | Turning the raw dataset into tables |
-| [src/llm/](src/llm) | Everything that talks to Gemini |
+| [src/llm/](src/llm) | Everything that talks to the language model |
 | [evaluation/](evaluation) | The tests of forecasts and plans, and the report builder |
 | [reports/](reports) | Every result quoted here |
 | [docs/](docs) | [Design notes](docs/design.md), [original spec](docs/spec.md), [video script](docs/video-script.md) |
@@ -225,7 +225,7 @@ echo frozen > artifacts/FROZEN         # only once the model and rules are final
 python -m evaluation.run --split test  # forecast errors and range coverage
 python -m evaluation.backtest          # plans against buying the biggest names
 python -m evaluation.breakdown         # where the model helps and where it does not
-python -m evaluation.llm_baseline      # about 200 Gemini calls; continues if interrupted
+python -m evaluation.llm_baseline      # scores the 200 saved Gemini replies again
 python -m evaluation.report            # build the PDF report (needs Google Chrome)
 ```
 

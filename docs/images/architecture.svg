@@ -14,7 +14,7 @@
 <text x="32" y="202" class="t" font-size="20">In the app, every time</text>
 <rect class="p" x="32" y="222" width="210" height="72" rx="5"/><text x="48" y="253" class="t">Manager's words</text><text x="48" y="277" class="s">"sunscreen, ₹10 lakh"</text>
 <path class="l" d="M137 294V332"/>
-<rect class="p" x="32" y="334" width="210" height="92" rx="5"/><text x="48" y="363" class="t">Gemini reads it</text><text x="48" y="387" class="s">Python checks every</text><text x="48" y="407" class="s">amount</text>
+<rect class="p" x="32" y="334" width="210" height="92" rx="5"/><text x="48" y="363" class="t">AI model reads it</text><text x="48" y="387" class="s">Python checks every</text><text x="48" y="407" class="s">amount</text>
 <path class="l" d="M242 380H262V258H282"/><path class="l" d="M262 346H282"/><path class="l" d="M262 380V434H282"/>
 <path class="l" d="M671 132V148H534V234H518" stroke-dasharray="5 4"/>
 <rect class="k" x="284" y="222" width="230" height="72" rx="5"/><text x="300" y="253" class="t w">Influencer Intel</text><text x="300" y="277" class="w" font-size="15">forecast and 80% range</text>

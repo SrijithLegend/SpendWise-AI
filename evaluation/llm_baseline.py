@@ -25,7 +25,8 @@ from src.model import train
 from src.model.predict import ART, FEATURES, load, predict
 
 N, SEED = 200, 0
-MODEL = "gemini-3.5-flash-lite"  # one model for every post; gemini-helium allows only 20 free requests a day
+MODEL = "gemini-3.5-flash-lite"  # gave the saved replies in reports/. The app has since moved to Groq: to ask again, name a Groq
+# model here and delete the saved replies, or the two would be mixed
 WORKERS, MAX_FAILED = 4, 8  # requests at once; failures before giving up on this run
 SYSTEM = ("You forecast YouTube video views. You get anonymised numbers about one creator's history before an "
           "upcoming post. Reply with one whole number: your best guess of that post's view count. No other text.")

@@ -18,5 +18,5 @@ fresh recording to replace it. The figures below come from the sunscreen plan an
 
 - Use a clean browser window at 125% zoom, with notifications off.
 - Start a new plan. Do not show the `.env` file, a terminal or any raw data.
-- Check that Gemini has requests left today: make one plan first.
+- Check that the AI service (Groq) has requests left today: make one plan first.
 - Keep the final file under 2:00, and play it on another device.

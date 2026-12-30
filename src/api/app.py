@@ -20,7 +20,7 @@ from src.llm.client import Client, LLMError
 from src.llm.parse import Brief, parse_brief, parse_revision
 from src.planning import optimise as O
 from src.planning.decide import build_table
-from src.planning.explain import answer, explain, indian
+from src.planning.explain import answer, explain, indian, versus
 from src.planning.risks import risks, tested
 
 WEB = Path("web")
@@ -113,16 +113,13 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         return build_table(c["snap"], c["meta"]["trend"], c["meta"]["as_of"], brief.topics, brief.exclusions,
                            c["model"], c["q"])
 
-    def trend_status(p):
-        return {r["evidence"]["topic"]: r["status"] for r in p["reports"]["trend"]}
-
     def approved(pid):
         return [v for v, in db.execute("SELECT DISTINCT version FROM approvals WHERE plan_id = ? ORDER BY version", (pid,))]
 
     def view(p, inputs, t, plan, notice):
         """One saved version: everything the page shows, with template reasons (POST /explain improves the wording)."""
         brief, budget, chosen = p["brief"], inputs["budget"], plan["selected"]
-        reasons = explain(t, chosen, trend_status(p), None)
+        reasons = explain(t, chosen, None)
         rows = t.set_index("alias")
         item = lambda a: {"alias": a, "price": r0(rows.price[a]), "expected_views": r0(rows.point[a]),
                           "low": r0(rows.low[a]), "high": r0(rows.high[a]), "usual_level": r0(rows.base[a]),
@@ -217,6 +214,7 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         """The plan as the AI may quote it: aliases and already formatted numbers only."""
         f = lambda x: {"alias": x["alias"], "simulated_price": indian(x["price"]), "expected_views": indian(x["expected_views"]),
                        "range": f"{indian(x['low'])} to {indian(x['high'])}", "usual_views": indian(x["usual_level"]),
+                       "next_post_forecast": versus(x["expected_views"], x["usual_level"]),
                        "past_posts": x["past_posts"], "worth_checking": x["warnings"]}
         alt = last["best_alternative"]
         return {"budget": indian(last["budget"]), "spend": indian(last["spend"]), "unspent": indian(last["unspent"]),
@@ -257,8 +255,8 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         p = get(pid)
         with p["lock"]:
             fresh(p, body.version)
-            last, t, trends = p["versions"][-1], p["table"], trend_status(p)
-        got = explain(t, [x["alias"] for x in last["purchases"]], trends, state["llm"])
+            last, t = p["versions"][-1], p["table"]
+        got = explain(t, [x["alias"] for x in last["purchases"]], state["llm"])
         with p["lock"]:
             if p["versions"][-1] is last and last["version"] not in approved(pid):
                 for x in last["purchases"]:
