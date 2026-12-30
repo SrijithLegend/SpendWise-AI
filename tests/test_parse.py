@@ -166,8 +166,9 @@ def test_currency_conflict_asks_then_accepts_the_answer():
     class L:
         def structured(self, s, text, schema, timeout=None):
             return BriefDraft(product="sunscreen", audience=None, objective=None, budget_text="Rs 10 lakh" if "10 lakh" in text else None,
-                              exclusions=[], timing=None, topics=["sunscreen"], inferred_fields=[])
+                              exclusions=[], timing=None, topics=["sunscreen"], inferred_fields=["product", "topics"])
     b = parse_brief("Sunscreen launch, Rs 10 lakh or $12,000", L())
+    assert "product" not in b.inferred_fields and "topics" in b.inferred_fields
     assert "another currency" in b.question and b.budget_inr is None
     b = parse_brief("Sunscreen launch, Rs 10 lakh or $12,000\n6L", L())
     assert b.budget_inr == 600000 and b.question is None and "objective" in b.inferred_fields

@@ -107,6 +107,8 @@ def parse_brief(text: str, llm) -> Brief:
     b = Brief(**d.model_dump(exclude={"budget_text"}))
     topics = set(d.topics) | {k for k in TOPICS if topic_flags(pd.Series([text]))[f"topic_{k}"].iat[0]}
     b.topics = [k for k in TOPICS if k in topics]
+    b.inferred_fields = [f for f in b.inferred_fields  # what the manager typed is not a guess
+                         if not (isinstance(v := getattr(b, f, None), str) and v.lower() in text.lower())]
     if not b.objective:
         b.objective = "awareness"  # the data holds views only, so this is the one goal it can serve
         b.inferred_fields = [*b.inferred_fields, "objective"]

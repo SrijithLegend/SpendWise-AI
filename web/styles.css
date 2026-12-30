@@ -20,6 +20,7 @@ h3{font-size:18px;font-weight:600;line-height:1.3}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
+a{color:inherit;text-decoration-color:var(--teal);text-decoration-thickness:2px;text-underline-offset:4px}
 button:disabled{cursor:default;opacity:.6}
 .primary{min-height:48px;padding:4px 22px 0;border:0;border-radius:6px;background:var(--ink);color:var(--onink);font-weight:600}
 .primary:not(:disabled):hover{background:var(--teal);color:var(--onteal)}
@@ -137,14 +138,14 @@ dt{font-size:15px;color:var(--soft)}dd{margin:0;font-weight:500}
 
 /* the desk: talk to the plan, then approve it */
 .desk{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border-radius:6px;padding:22px;display:grid;gap:14px;scroll-margin-top:12px}
-.thread{display:grid;gap:12px;max-height:42vh;overflow:auto}
+.thread{display:grid;gap:12px;max-height:34vh;overflow:auto}
 .thread:empty{display:none}
 .me{justify-self:end;max-width:90%;padding:8px 14px 6px;background:var(--ground);border-radius:12px 12px 2px 12px}
 .them{display:grid;gap:8px;justify-items:start;overflow-wrap:anywhere}.them.error{color:var(--bad)}
 .them.wait::after{content:"Working on it";color:var(--soft)}
 #reviseForm{display:flex;gap:8px}#reviseForm input{flex:1}
 .asks{display:flex;flex-wrap:wrap;gap:8px}.asks button{font-size:16px}
-.approve{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px}
+.approve{border-top:1px solid var(--line);padding:16px 0 22px;margin-bottom:-22px;display:grid;gap:12px;position:sticky;bottom:-22px;background:var(--paper)}
 .approve .primary{width:100%}.approve.done .primary{background:var(--teal);color:var(--onteal);opacity:1}
 .jump{display:none}
 footer{padding:22px var(--pad);color:var(--soft);font-size:15px;border-top:1px solid var(--line)}
@@ -154,6 +155,7 @@ footer{padding:22px var(--pad);color:var(--soft);font-size:15px;border-top:1px s
   .cols{grid-template-columns:minmax(0,1fr)}
   .desk{position:static;max-height:none}
   .jump{display:block;position:sticky;bottom:12px;width:max-content;margin:0 auto 12px;padding:12px 22px 9px;border-radius:6px;background:var(--ink);color:var(--onink);font-weight:600;text-decoration:none;z-index:2}
+  .approve{position:static}
 }
 @media (max-width:620px){
   .axis{grid-template-columns:minmax(0,1fr)}.axis div{grid-column:1}

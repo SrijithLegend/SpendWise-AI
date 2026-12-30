@@ -7,3 +7,4 @@ __pycache__/
 artifacts/
 *.parquet
 *.sqlite3
+submission/

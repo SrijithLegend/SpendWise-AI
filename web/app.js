@@ -1,6 +1,7 @@
 {
 const $ = id => document.getElementById(id);
 const TOPICS = {skincare: "skincare", sunscreen: "sunscreen", college_student: "student life", budget: "affordable products"};
+const TREND = {rising: "rising", falling: "falling", flat: "steady", insufficient: "too few posts to say"};
 const CHECKS = {subscriber_jump: "Subscriber growth", recent_views: "Recent views", topic_fit: "Topic fit", exclusions: "Things to avoid"};
 
 // h`...` escapes everything put into it, except the output of another h`...`
@@ -94,7 +95,7 @@ function row(p, x, max) {
     <dl><div><dt>Expected views</dt><dd>${full(x.expected_views)}</dd></div><div><dt>80% range</dt><dd>${full(x.low)} to ${full(x.high)}</dd></div>
       <div><dt>Their usual post</dt><dd>${full(x.usual_level)} views</dd></div>${rel ? h`<div><dt>Compared with usual</dt><dd>${rel.toFixed(2)} times</dd></div>` : ""}
       <div><dt>Past posts used</dt><dd>${full(x.past_posts)}, all from before ${day(p.footer.planning_date)}</dd></div><div><dt>Simulated price</dt><dd>${rs(x.price)}</dd></div></dl>
-    ${audit ? h`<ul class="checks">${audit.evidence.map(c => h`<li><b>${CHECKS[c.check] || c.check}:</b> ${{pass: "fine", review: "worth checking", unknown: "unknown", blocked: "ruled out"}[c.status]}, ${c.reason}.${c.next_check !== "none" ? ` Next: ${c.next_check}.` : ""}</li>`)}</ul>` : ""}
+    ${audit ? h`<ul class="checks"><li><b>Topic trends:</b> ${ev.trend.map(t => `${TOPICS[t.evidence.topic]} ${TREND[t.status]}`).join(", ")}.</li>${audit.evidence.map(c => h`<li><b>${CHECKS[c.check] || c.check}:</b> ${{pass: "fine", review: "worth checking", unknown: "unknown", blocked: "ruled out"}[c.status]}, ${c.reason}.${c.next_check !== "none" ? ` Next: ${c.next_check}.` : ""}</li>`)}</ul>` : ""}
     <button type="button" class="plain" data-ask="Remove ${x.alias}">Remove ${x.alias} from the plan</button></div></details>`;
 }
 
@@ -138,9 +139,9 @@ function change(p) {
 }
 
 function method(p) {
-  const word = {rising: "rising", falling: "falling", flat: "steady", insufficient: "too few posts to say"}, pc = v => v == null ? "unknown" : (100 * v).toFixed(2) + "%";
+  const pc = v => v == null ? "unknown" : (100 * v).toFixed(2) + "%";
   put($("methodBody"), h`<p>${full(p.considered)} suitable creators were compared. The plan is the set with the highest preference score that fits the budget: expected views, held back a little for uncertainty. It is worked out again for every change.</p>
-    <h3>Topic trends (Trend Scout)</h3><ul>${p.evidence.trend.map(t => h`<li>${TOPICS[t.evidence.topic]}: ${word[t.status]}. Share of posts ${pc(t.evidence.share_prev_8w)} in the earlier 8 weeks, ${pc(t.evidence.share_last_4w)} in the last 4, from ${full(t.support_count)} posts. Only settles near-ties.</li>`)}</ul>
+    <h3>Topic trends (Trend Scout)</h3><ul>${p.evidence.trend.map(t => h`<li>${TOPICS[t.evidence.topic]}: ${TREND[t.status]}. Share of posts ${pc(t.evidence.share_prev_8w)} in the earlier 8 weeks, ${pc(t.evidence.share_last_4w)} in the last 4, from ${full(t.support_count)} posts. Only settles near-ties.</li>`)}</ul>
     <h3>Forecasts (Influencer Intel)</h3><p>A model trained on past posts, version ${p.evidence.intel[0]?.model_version || "unknown"}. It uses only what was known on ${day(p.footer.planning_date)}.</p>
     <h3>Checks (Campaign Auditor)</h3><p>Looks for unusual subscriber growth or views, too few posts on your topics, and words you asked to avoid. Open a creator above to see each check.</p>
     <h3>Limits</h3><ul>${p.footer.limits.map(l => h`<li>${l}</li>`)}</ul>`);
