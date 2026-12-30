@@ -103,7 +103,7 @@ data/processed/snapshot.parquet
 data/processed/snapshot_meta.json
 ```
 
-Get them from a teammate, or [rebuild them](#rebuild-everything-from-the-raw-data). Then run:
+Get them from a teammate, or [rebuild them](#rebuild-everything-from-the-raw-data). Then, on Windows, double-click [start.bat](start.bat), or run:
 
 ```bash
 .venv\Scripts\python -m uvicorn src.api.app:create_app --factory --port 8000
