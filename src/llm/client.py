@@ -1,11 +1,15 @@
-"""The one place that talks to the LLM provider. Key stays server-side (.env or `ant auth login`).
-The LLM parses, explains and converses; it never produces a number shown in the plan."""
-import anthropic
-from dotenv import load_dotenv
-from pydantic import BaseModel
+"""The one place that talks to the LLM provider (Gemini Interactions API over REST). Key stays server-side
+(GEMINI_API_KEY in .env). The LLM parses, explains and converses; it never produces a number shown in the plan."""
+import os
+import time
 
-MODEL = "claude-opus-5-5"
-FALLBACK_BETA = "server-side-fallback-2026-07-01"  # re-runs a refused request on a fallback model
+import requests
+from dotenv import load_dotenv
+from pydantic import BaseModel, ValidationError
+
+MODEL = "gemini-helium"
+URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+WAITS = (1, 3)  # seconds before each retry of a temporary failure
 
 
 class LLMError(Exception):
@@ -15,44 +19,52 @@ class LLMError(Exception):
 class Client:
     def __init__(self):
         load_dotenv()
-        self._sdk = None
 
-    @property
-    def sdk(self):
-        if self._sdk is None:
-            self._sdk = anthropic.Anthropic()
-        return self._sdk
-
-    def _call(self, fn, **kw):
-        try:
-            r = fn(model=MODEL, max_tokens=4096, output_config={"effort": "low"},
-                   betas=[FALLBACK_BETA], fallbacks="default", **kw)
-        except anthropic.AuthenticationError as e:
-            raise LLMError("The AI service is not configured (no valid API key on the server).") from e
-        except anthropic.RateLimitError as e:
-            raise LLMError("The AI service is busy. Try again in a minute.") from e
-        except anthropic.APIStatusError as e:
-            raise LLMError(f"The AI service returned an error ({e.status_code}).") from e
-        except anthropic.APIConnectionError as e:
-            raise LLMError("Could not reach the AI service.") from e
-        except anthropic.AnthropicError as e:
-            raise LLMError("The AI service is not configured on the server.") from e
-        except TypeError as e:  # the SDK raises TypeError when no credentials exist at all
-            if "authentication" not in str(e):
-                raise
-            raise LLMError("The AI service is not configured (no API key or sign-in on the server).") from e
-        if r.stop_reason == "refusal":
-            raise LLMError("The AI service declined this request.")
-        return r
+    def _call(self, system: str, user: str, **extra) -> str:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise LLMError("The AI service is not configured (no API key on the server).")
+        body = {"model": MODEL, "system_instruction": system, "input": user, "store": False,
+                "generation_config": {"thinking_level": "low", "max_output_tokens": 8192}, **extra}
+        for wait in (*WAITS, None):
+            try:
+                r = requests.post(URL, json=body, timeout=60,
+                                  headers={"x-goog-api-key": api_key, "Api-Revision": "2026-05-20"})
+            except requests.RequestException as e:
+                raise LLMError("Could not reach the AI service.") from e
+            try:
+                data = r.json()
+            except ValueError:
+                data = {}
+            if isinstance(data, list):  # some errors (e.g. an invalid key) arrive wrapped in a list
+                data = data[0] if data else {}
+            error = data.get("error") or {}
+            code = error.get("code")
+            temporary = (r.status_code == 429 and code != "quota_exceeded") or r.status_code >= 500
+            if not temporary or wait is None:
+                break
+            time.sleep(wait)
+        if r.status_code in (401, 403) or "API key" in str(error.get("message")):  # invalid key: 400 in practice
+            raise LLMError("The AI service is not configured (the API key was not accepted).")
+        if code == "quota_exceeded":
+            raise LLMError("The AI service's daily limit is used up.")
+        if r.status_code == 429:
+            raise LLMError("The AI service is busy. Try again in a minute.")
+        if not r.ok or code:
+            raise LLMError(f"The AI service returned an error ({r.status_code}).")
+        text = "".join(c.get("text", "") for s in data.get("steps") or [] if s.get("type") == "model_output"
+                       for c in s.get("content") or [] if c.get("type") == "text").strip()
+        if not text:
+            raise LLMError("The AI service returned an empty answer.")
+        return text
 
     def structured(self, system: str, user: str, schema: type[BaseModel]) -> BaseModel:
-        r = self._call(self.sdk.beta.messages.parse, system=system, output_format=schema,
-                       messages=[{"role": "user", "content": user}])
-        if r.parsed_output is None:
-            raise LLMError("The AI service returned an unreadable answer.")
-        return r.parsed_output
+        text = self._call(system, user, response_format={"type": "text", "mime_type": "application/json",
+                                                         "schema": schema.model_json_schema()})
+        try:
+            return schema.model_validate_json(text)
+        except ValidationError as e:
+            raise LLMError("The AI service returned an unreadable answer.") from e
 
     def text(self, system: str, user: str) -> str:
-        r = self._call(self.sdk.beta.messages.create, system=system,
-                       messages=[{"role": "user", "content": user}])
-        return "".join(b.text for b in r.content if b.type == "text").strip()
+        return self._call(system, user)

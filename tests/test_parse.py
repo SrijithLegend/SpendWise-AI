@@ -1,5 +1,6 @@
 import pytest
 
+from src.llm.client import LLMError
 from src.llm.parse import AmountError, BriefDraft, RevisionDraft, parse_amount, parse_brief, parse_revision
 
 
@@ -59,13 +60,57 @@ def test_schemas_forbid_extra_fields():
     assert RevisionDraft.model_json_schema()["additionalProperties"] is False
 
 
-def test_client_missing_credentials_is_llm_error():
-    from src.llm.client import Client, LLMError
+def fake_post(monkeypatch, *replies):
+    """Gemini stand-in: each reply is (status, json). Returns the list of requests sent."""
+    from src.llm import client as c
+    sent, left = [], list(replies)
 
-    def no_creds(**kw):
-        raise TypeError('"Could not resolve authentication method. Expected one of api_key, auth_token..."')
+    def post(url, json, headers, timeout):
+        sent.append(json)
+        status, data = left.pop(0)
+        return type("R", (), {"status_code": status, "ok": status < 400, "json": lambda self: data})()
+    monkeypatch.setattr(c.requests, "post", post)
+    monkeypatch.setattr(c.time, "sleep", lambda s: None)
+    client = c.Client()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    return client, sent
+
+
+def reply(text):
+    return 200, {"steps": [{"type": "thought"}, {"type": "model_output", "content": [{"type": "text", "text": text}]}]}
+
+
+def test_client_missing_or_rejected_key_is_llm_error(monkeypatch):
+    client, sent = fake_post(monkeypatch, (401, {"error": {"code": "authentication", "message": "x"}}))
+    with pytest.raises(LLMError, match="not accepted"):
+        client.text("s", "u")
+    real = [{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}]
+    client, sent = fake_post(monkeypatch, (400, real))  # the shape the live service actually returned
+    with pytest.raises(LLMError, match="not accepted"):
+        client.text("s", "u")
+    monkeypatch.delenv("GEMINI_API_KEY")
     with pytest.raises(LLMError, match="not configured"):
-        Client()._call(no_creds)
+        client.text("s", "u")
+    assert len(sent) == 1  # nothing is sent without a key
+
+
+def test_client_retries_temporary_errors_only(monkeypatch):
+    client, sent = fake_post(monkeypatch, (503, {}), reply(" 42 "))
+    assert client.text("s", "u") == "42" and len(sent) == 2
+    client, sent = fake_post(monkeypatch, (429, {"error": {"code": "quota_exceeded"}}))
+    with pytest.raises(LLMError, match="daily limit"):
+        client.text("s", "u")
+    assert len(sent) == 1
+
+
+def test_client_structured_output_is_validated(monkeypatch):
+    good = '{"intent": "approve", "alias": null, "budget_text": null, "brief_change": null}'
+    client, sent = fake_post(monkeypatch, reply(good), reply('{"intent": "buy_everything"}'), reply(""))
+    assert client.structured("s", "u", RevisionDraft).intent == "approve"
+    assert sent[0]["response_format"]["schema"]["type"] == "object" and sent[0]["store"] is False
+    for match in ("unreadable", "empty"):
+        with pytest.raises(LLMError, match=match):
+            client.structured("s", "u", RevisionDraft)
 
 
 def test_five_digit_aliases_work_in_revisions():
