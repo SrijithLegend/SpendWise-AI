@@ -1,4 +1,4 @@
-Split: tune | rows: 200,479 | data: data/processed/features.parquet (md5 1247777ec351a003c54c9e70006b4fcb) | model code rev: 5f8219238ca3c754d72b3900c3b2ebe8778d4f57-dirty | q = 2.8230
+Split: tune | rows: 200,479 | data: data/processed/features.parquet (md5 1247777ec351a003c54c9e70006b4fcb) | model code rev: e58560fdee81e60308483b6e88fecc86e7e18239 | q = 1.1606
 
 ## Point error
 
@@ -12,12 +12,12 @@ Split: tune | rows: 200,479 | data: data/processed/features.parquet (md5 1247777
 
 | group | bucket | n | coverage | mean_width |
 |---|---|---|---|---|
-| all | all | 200479 | 0.7998 | 1,159,696.8263 |
-| history | 5-19 | 3908 | 0.7684 | 18,714,760.6313 |
-| history | 20-99 | 35837 | 0.8082 | 692,402.5766 |
-| history | 100+ | 160734 | 0.7987 | 837,059.6411 |
-| volatility | low <0.3 | 44054 | 0.6605 | 39,283.0264 |
-| volatility | mid 0.3-0.7 | 100675 | 0.7933 | 128,047.5901 |
-| volatility | high >0.7 | 55750 | 0.9216 | 3,908,037.5688 |
+| all | all | 200479 | 0.7912 | 191,196.2852 |
+| history | 5-19 | 3908 | 0.7193 | 503,125.6406 |
+| history | 20-99 | 35837 | 0.7790 | 195,818.0721 |
+| history | 100+ | 160734 | 0.7956 | 182,581.7364 |
+| volatility | low <0.3 | 44054 | 0.7981 | 60,753.7534 |
+| volatility | mid 0.3-0.7 | 100675 | 0.7779 | 106,874.8955 |
+| volatility | high >0.7 | 55750 | 0.8096 | 446,542.8540 |
 
 LLM-guess baseline: reports/llm_baseline_tune.md. Plan backtest: reports/backtest.md.
