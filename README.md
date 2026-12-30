@@ -116,6 +116,8 @@ docker build -t spendwise .
 docker run -p 7860:7860 -e GEMINI_API_KEY=your-key spendwise
 ```
 
+To put it online, follow the [deployment guide](docs/deploy.md).
+
 ## How it works
 
 <div align="center">
