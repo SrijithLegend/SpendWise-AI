@@ -62,14 +62,13 @@ def answers(prompts, llm, cache: Path) -> list[str]:
     with ThreadPoolExecutor(WORKERS) as ex:
         jobs = {ex.submit(llm.text, SYSTEM, p, timeout=120): key(p) for p in dict.fromkeys(prompts) if key(p) not in have}
         for j in as_completed(jobs):
-            if j.cancelled():
-                continue
             try:
                 raw = j.result()
             except LLMError as e:
                 failed.append(e)
                 if len(failed) == MAX_FAILED:
                     ex.shutdown(wait=False, cancel_futures=True)
+                    break  # as_completed would wait for ever for the cancelled ones
                 continue
             have[jobs[j]] = raw
             with cache.open("a") as fh:

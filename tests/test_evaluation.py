@@ -111,3 +111,18 @@ def test_llm_baseline_failures_keep_good_replies_and_give_no_result(tmp_path):
     assert len(cache.read_text().splitlines()) == 2
     llm.down = False
     assert L.answers(["a", "b", "c", "a"], llm, cache) == ["A", "B", "C", "A"]
+
+
+def test_llm_baseline_gives_up_when_everything_fails(tmp_path):
+    from src.llm.client import LLMError
+
+    class Down:
+        calls = 0
+
+        def text(self, system, user, timeout=None):
+            self.calls += 1
+            raise LLMError("daily limit.")
+    llm = Down()
+    with pytest.raises(LLMError, match="requests failed"):
+        L.answers([str(i) for i in range(200)], llm, tmp_path / "c.jsonl")
+    assert llm.calls < 200

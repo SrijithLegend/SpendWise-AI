@@ -42,13 +42,14 @@ class Client:
                 data = data[0] if data else {}
             error = data.get("error") or {}
             code = error.get("code")
-            temporary = (r.status_code == 429 and code != "quota_exceeded") or r.status_code >= 500
+            used_up = code == "quota_exceeded" or "per day" in str(error.get("message"))
+            temporary = (r.status_code == 429 and not used_up) or r.status_code >= 500
             if not temporary or wait is None:
                 break
             time.sleep(wait)
         if r.status_code in (401, 403) or "API key" in str(error.get("message")):  # invalid key: 400 in practice
             raise LLMError("The AI service is not configured (the API key was not accepted).")
-        if code == "quota_exceeded":
+        if used_up:
             raise LLMError("The AI service's daily limit is used up.")
         if r.status_code == 429:
             raise LLMError("The AI service is busy. Try again in a minute.")

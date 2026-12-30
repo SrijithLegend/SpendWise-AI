@@ -101,6 +101,11 @@ def test_client_retries_temporary_errors_only(monkeypatch):
     with pytest.raises(LLMError, match="daily limit"):
         client.text("s", "u")
     assert len(sent) == 1
+    live = {"error": {"code": "too_many_requests", "message": "Rate limit exceeded for model gemini-helium (limit: 20 requests per day on Free Tier)."}}
+    client, sent = fake_post(monkeypatch, (429, live))  # what the live service sends for a used-up day
+    with pytest.raises(LLMError, match="daily limit"):
+        client.text("s", "u")
+    assert len(sent) == 1
 
 
 def test_client_structured_output_is_validated(monkeypatch):
