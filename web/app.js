@@ -168,7 +168,7 @@ function render(p) {
   document.body.dataset.view = "plan";
   $("start").hidden = $("goalForm").hidden = true; $("plan").hidden = false;
   history.replaceState(null, "", "#" + p.plan_id);
-  $("asof").textContent = `Planning as of ${day(p.footer.planning_date)}, on English-language YouTube`;
+  $("asof").textContent = `Planning as of ${day(p.footer.planning_date)}, ${p.footer.platform.includes("demo") ? "with invented creators" : "on English-language YouTube"}`;
   goal(p);
   $("headline").textContent = `Pay ${p.purchases.length} creator${p.purchases.length === 1 ? "" : "s"}. Expect about ${short(p.expected_views_total)} views.`;
   $("subline").textContent = "Creators are shown by code, never by name. Prices are simulated. Views add up post by post, so one person can be counted more than once.";

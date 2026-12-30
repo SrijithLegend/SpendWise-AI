@@ -216,3 +216,12 @@ def test_ai_wording_arrives_later_and_never_changes_an_approved_plan(client):
     c.post(url + "/approve", json={"version": 1})
     llm.structured = lambda *_, **__: Reasons(reasons=[Reason(alias=a, reason="Something else.")])
     assert c.post(url + "/explain", json={"version": 1}).json()["reasons"][a][0] == "A steady fit for this campaign."
+
+
+def test_demo_mode_works_on_a_fresh_clone_and_says_it_is_invented(tmp_path):
+    from src.demo import context
+    c = TestClient(create_app(context(), FakeLLM(), db_path=str(tmp_path / "d.db")))
+    p = new_plan(c, budget_inr=1000000, topics=["skincare", "sunscreen", "college_student"])
+    assert "invented" in p["notes"][0] and p["tested"] is None and len(p["purchases"]) > 3
+    p6 = say(c, p, "cut it to 6 lakh").json()
+    assert p6["version"] == 2 and p6["spend"] <= 600000

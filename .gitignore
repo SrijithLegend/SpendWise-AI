@@ -8,3 +8,4 @@ artifacts/
 *.parquet
 *.sqlite3
 submission/
+reports/*.html

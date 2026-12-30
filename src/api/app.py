@@ -90,7 +90,8 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
     app = FastAPI(title="SpendWise AI", default_response_class=SafeJSON)
     state = {"ctx": ctx if ctx is not None else load_ctx(), "llm": llm or Client(), "plans": {}}
     app.state.ctx = state["ctx"]
-    evidence, opening = tested(), threading.Lock()
+    demo = bool(state["ctx"].get("demo"))  # invented creators (src/demo.py): the real test results do not describe them
+    evidence, opening = None if demo else tested(), threading.Lock()
     db = sqlite3.connect(db_path, check_same_thread=False)
     db.execute("CREATE TABLE IF NOT EXISTS approvals (plan_id TEXT, version INTEGER, approved_at TEXT, plan_json TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS versions (plan_id TEXT, version INTEGER, saved_at TEXT, inputs_json TEXT, "
@@ -129,7 +130,7 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
                           "warnings": list(rows.warnings[a])}
         alt = plan["best_alternative"]
         shown = set(chosen) | ({alt} if alt else set())
-        notes = []
+        notes = ["Demo: every creator, view count and forecast here is invented."] if demo else []
         if SALES.search(f"{brief.objective or ''} {inputs['brief_text']}"):
             notes.append(NO_SALES)
         v = {"status": "ok", "plan_id": p["id"], "version": len(p["versions"]) + 1, "undo_to": inputs["prev"],
