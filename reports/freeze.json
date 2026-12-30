@@ -1,0 +1,13 @@
+{
+  "frozen_at": "2026-12-30T13:28:25+05:30",
+  "commit": "c1820b736d9046ffa5f4e314668f5b6863ca27a0",
+  "md5": {
+    "artifacts/intel.joblib": "61350da06aa9a328b2eb5a5d3280adff",
+    "artifacts/calibration.json": "91a532c45898c07a3e8e1c60cdf5faf3",
+    "config/policy.yaml": "b32b0c6382707e42b2c97afa9ca75652",
+    "config/pricing.yaml": "fa65b7edfeb2c7f2563453dda076b236",
+    "config/topics.yaml": "cc9777267b132cbf0b95f9de8e1f25a5",
+    "data/processed/features.parquet": "1247777ec351a003c54c9e70006b4fcb",
+    "data/processed/snapshot.parquet": "58ce719ed8226601bc25fc07aa552e26"
+  }
+}
