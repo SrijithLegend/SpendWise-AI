@@ -1,152 +1,291 @@
 {
 const $ = id => document.getElementById(id);
-const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const n = v => v == null ? "unknown" : Number(v).toLocaleString("en-IN");
-const rs = v => v == null ? "unknown" : "Rs " + n(v);
-const TOPICS = {skincare: "Skincare", sunscreen: "Sunscreen", college_student: "College / student", budget: "Budget products"};
-let plan = null, pending = "";
+const TOPICS = {skincare: "skincare", sunscreen: "sunscreen", college_student: "student life", budget: "affordable products"};
+const CHECKS = {subscriber_jump: "Subscriber growth", recent_views: "Recent views", topic_fit: "Topic fit", exclusions: "Things to avoid"};
+
+// h`...` escapes everything put into it, except the output of another h`...`
+class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
+const text = v => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(text).join("") : String(v ?? "")
+  .replace(/\bRs\.? ?(?=\d)/g, "₹").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const h = (parts, ...vals) => new Safe(parts.reduce((out, p, i) => out + text(vals[i - 1]) + p));
+const put = (el, safe) => { el.innerHTML = safe.s; };
+
+const full = v => v == null ? "unknown" : Number(v).toLocaleString("en-IN");
+const rs = v => v == null ? "unknown" : "₹" + full(v);
+const short = v => v == null ? "unknown" : v >= 1e7 ? +(v / 1e7).toFixed(1) + " crore" : v >= 1e5 ? +(v / 1e5).toFixed(1) + " lakh"
+  : full(v >= 1000 ? Math.round(v / 100) * 100 : v);
+const list = (a, none = "nobody") => a.length ? a.length === 1 ? a[0] : a.slice(0, -1).join(", ") + " and " + a.at(-1) : none;
+const few = a => a.length > 6 ? `${a.slice(0, 4).join(", ")} and ${a.length - 4} others` : list(a);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const day = d => new Date(d + "T00:00").toLocaleDateString("en-IN", {day: "numeric", month: "long", year: "numeric"});
+
+let plan = null, previous = null, pending = "";
 
 async function call(url, body) {
-  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-  let data = null;
-  try { data = await r.json(); } catch { data = null; }
-  if (!r.ok && !(data && data.status)) throw new Error(data?.detail || `Request failed (${r.status}).`);
+  let r;
+  try {
+    r = await fetch(url, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  } catch { throw new Error("The planner can't be reached. Check your connection and try again."); }
+  const data = await r.json().catch(() => null);
+  if (!r.ok && !data?.status) throw new Error(typeof data?.detail === "string" ? data.detail : `Something went wrong (${r.status}). Try again.`);
   return data;
 }
 
-function status(msg, kind) {
-  const s = $("status");
-  s.hidden = !msg; s.textContent = msg || ""; s.className = "status" + (kind ? " " + kind : "");
+function status(msg, bad) {
+  $("status").hidden = !msg; $("status").textContent = msg || ""; $("status").classList.toggle("error", !!bad);
 }
 
-function busy(btn, on, label) {
-  btn.disabled = on;
-  if (on) { btn.dataset.label = btn.textContent; btn.textContent = label; } else if (btn.dataset.label) btn.textContent = btn.dataset.label;
+// a long wait says so instead of looking frozen
+function working(first) {
+  status(first); document.body.dataset.busy = "";
+  const t = setTimeout(() => status("The AI service is slow right now. Still working on it."), 9000);
+  return () => { clearTimeout(t); delete document.body.dataset.busy; };
 }
 
-function renderGoal(p) {
-  const g = p.interpreted, inf = new Set(g.inferred_fields || []);
-  const items = [["Product", g.product, "product"], ["Audience", g.audience, "audience"], ["Objective", g.objective, "objective"],
-    ["Budget", rs(p.budget), "budget"], ["Creator topics", (g.topics || []).map(t => TOPICS[t] || t).join(", "), "topics"],
-    ["Avoid", (g.exclusions || []).join(", ") || "nothing stated", "exclusions"], ["Timing", g.timing, "timing"]];
-  $("goalView").innerHTML = items.filter(i => i[1]).map(([k, v, f]) =>
-    `<div><dt>${esc(k)}</dt><dd class="${inf.has(f) ? "inferred" : ""}">${esc(v)}</dd></div>`).join("");
-  $("g_product").value = g.product || ""; $("g_audience").value = g.audience || "";
-  $("g_budget").value = p.budget || ""; $("g_excl").value = (g.exclusions || []).join(", ");
-  $("g_topics").innerHTML = Object.entries(TOPICS).map(([k, v]) =>
-    `<label><input type="checkbox" value="${k}" ${g.topics?.includes(k) ? "checked" : ""}> ${esc(v)}</label>`).join("");
+/* ---- the ribbon ---- */
+const slice = (p, x, scale, i, cls) => h`<button type="button" class="${cls}" data-row="${x.alias}" style="--i:${i};width:calc(${100 * x.price / scale}% + var(--s))"
+  aria-label="${x.alias}, ${rs(x.price)}, about ${short(x.expected_views)} views"><span>${x.alias}</span></button>`;
+const byPrice = p => [...p.purchases].sort((a, b) => b.price - a.price);
+const HINT = "Each piece is one creator, as wide as their simulated price. Select a piece to see why they are in.";
+
+function ribbon(p) {
+  const c = p.comparison, before = c && previous?.version === c.from_version ? previous : null;
+  const scale = Math.max(p.budget, before?.budget || 0), added = new Set(before ? c.added : []), gone = new Set(c?.removed);
+  const rest = (left, s) => left > 0 ? h`<div class="left" style="width:calc(${100 * left / s}% + var(--s))"></div>` : "";
+  put($("ribbon"), h`${before ? h`<div class="striplabel"><b>Before: version ${before.version}</b><span>${rs(before.spend)} of ${rs(before.budget)}</span></div>
+    <div class="strip before" aria-hidden="true">${byPrice(before).map(x => h`<div class="${gone.has(x.alias) ? "gone" : ""}" style="width:calc(${100 * x.price / scale}% + var(--s))"></div>`)}</div>` : ""}
+    <div class="striplabel"><b>${before ? `Now: version ${p.version}` : "Your budget, cut up"}</b><span>${rs(p.spend)} of ${rs(p.budget)}${p.unspent ? `, ${rs(p.unspent)} left over` : ", nothing left over"}</span></div>
+    <div class="strip fresh" role="group" aria-label="Creators bought, widest is most expensive">${byPrice(p).map((x, i) => slice(p, x, scale, i, added.has(x.alias) ? "new" : ""))}${rest(p.unspent, scale)}</div>
+    <p class="readout" id="readout">${HINT}</p>
+    ${before ? h`<ul class="swaps"><li><i class="i-new"></i>Added: ${list(c.added)}</li><li><i class="i-kept"></i>Kept: ${list(c.retained)}</li><li><i class="i-gone"></i>Removed: ${list(c.removed)}</li></ul>
+      <p>Expected views went from ${short(c.views_before)} to ${short(c.views_after)}, and spend from ${rs(c.spend_before)} to ${rs(c.spend_after)}.</p>` : ""}
+    ${p.undo_to ? h`<button type="button" class="plain" data-ask="Go back to version ${p.undo_to}">Go back to version ${p.undo_to}</button>` : ""}`);
 }
 
-function renderPlan(p) {
+/* ---- the plan ---- */
+function goal(p) {
+  const g = p.interpreted, guess = new Set(g.inferred_fields || []);
+  const bit = (v, f) => h`<b class="${guess.has(f) ? "guess" : ""}">${v}</b>`;
+  const parts = [h`${bit(cap(g.product || "Campaign"), "product")}`];
+  if (g.audience) parts.push(h` for ${bit(g.audience, "audience")}`);
+  if (g.objective) parts.push(h`, aiming for ${bit(g.objective, "objective")}`);
+  parts.push(h`, with ${bit(rs(p.budget), "budget")}`);
+  if (g.timing) parts.push(h`, timing ${bit(g.timing, "timing")}`);
+  if (g.exclusions?.length) parts.push(h`, avoiding ${bit(g.exclusions.join(", "), "exclusions")}`);
+  put($("goal"), h`${parts}. Creators who post about ${bit(list(g.topics.map(t => TOPICS[t] || t)), "topics")}.${guess.size ? " Dotted words are my assumptions." : ""}
+    <button type="button" class="plain" id="editBtn">Correct this</button>`);
+}
+
+function niceStep(max) {
+  const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw);
+}
+
+function row(p, x, max) {
+  const at = v => `${Math.min(100, 100 * v / max)}%`, ev = p.evidence;
+  const intel = ev.intel.find(r => r.alias === x.alias), audit = ev.auditor.find(r => r.alias === x.alias), rel = intel?.evidence.relative_to_usual;
+  return h`<details class="row" id="row-${x.alias}" data-row="${x.alias}"><summary>
+    <span class="who"><b>${x.alias}</b><span>${rs(x.price)}</span></span>
+    <span class="plot" aria-hidden="true"><i class="rng" style="left:${at(x.low)};width:calc(${at(x.high)} - ${at(x.low)})"></i><i class="use" style="left:${at(x.usual_level)}"></i><i class="pt" style="left:${at(x.expected_views)}"></i></span>
+    <span class="nums"><b>${short(x.expected_views)}</b><span>${short(x.low)} to ${short(x.high)}</span><span class="sr"> expected views, 80% range. Usual post: ${full(x.usual_level)}.</span></span>
+    <span class="why" data-why="${x.alias}">${x.reason}</span>
+    ${x.warnings.map(w => h`<span class="flag"><span><b>Worth checking:</b> ${w}</span></span>`)}
+  </summary><div class="more">
+    <dl><div><dt>Expected views</dt><dd>${full(x.expected_views)}</dd></div><div><dt>80% range</dt><dd>${full(x.low)} to ${full(x.high)}</dd></div>
+      <div><dt>Their usual post</dt><dd>${full(x.usual_level)} views</dd></div>${rel ? h`<div><dt>Compared with usual</dt><dd>${rel.toFixed(2)} times</dd></div>` : ""}
+      <div><dt>Past posts used</dt><dd>${full(x.past_posts)}, all from before ${day(p.footer.planning_date)}</dd></div><div><dt>Simulated price</dt><dd>${rs(x.price)}</dd></div></dl>
+    ${audit ? h`<ul class="checks">${audit.evidence.map(c => h`<li><b>${CHECKS[c.check] || c.check}:</b> ${{pass: "fine", review: "worth checking", unknown: "unknown", blocked: "ruled out"}[c.status]}, ${c.reason}.${c.next_check !== "none" ? ` Next: ${c.next_check}.` : ""}</li>`)}</ul>` : ""}
+    <button type="button" class="plain" data-ask="Remove ${x.alias}">Remove ${x.alias} from the plan</button></div></details>`;
+}
+
+function buy(p) {
+  const top = Math.max(...p.purchases.map(x => Math.max(x.high, x.usual_level || 0)), 1), step = niceStep(top), max = top * 1.02;
+  put($("axis"), h`<div>${Array.from({length: Math.floor(max / step) + 1}, (_, i) => i * step).filter(v => v / max < .94).map(v => h`<span style="left:${100 * v / max}%">${v ? short(v) : "0 views"}</span>`)}</div>`);
+  put($("buy"), h`${byPrice(p).map(x => row(p, x, max))}`);
+}
+
+function alternative(p) {
+  const a = p.best_alternative, w = p.alternative_tradeoff;
+  put($("alt"), h`<h2 id="altH">Closest creator left out</h2>${!a ? h`<p class="alt">Nobody else suitable fits this budget.</p>` : h`<div class="alt">
+    <p><b>${a.alias}</b> costs ${rs(a.price)} and is expected to bring ${short(a.expected_views)} views, between ${short(a.low)} and ${short(a.high)}.</p>
+    ${w?.outcome === "forced" ? h`<p>Paying them would push out ${list(w.displaces)}${w.adds.length > 1 ? `, bring in ${list(w.adds.filter(x => x !== a.alias))}` : ""} and ${views(w.views_change)}.</p>` : ""}
+    <button type="button" class="plain" data-ask="Include ${a.alias}">Swap ${a.alias} in anyway</button></div>`}`);
+}
+const views = d => Math.round(d) === 0 ? "leave expected views the same" : `${d < 0 ? "lower" : "raise"} expected views by ${short(Math.abs(d))}`;
+
+function wrong(p) {
+  const e = p.tested, top = e && Math.max(...e.replay.rows.flatMap(r => [r.ours_views, r.most_followed_views]));
+  const bar = (cls, v, missing, n) => h`<div class="bar ${cls}"><i style="width:${62 * v / top}%"></i>${missing === n ? `none of the ${n} posted` : short(v)}</div>`;
+  put($("wrong"), h`<h2 id="wrongH">What could make this wrong</h2>
+    <ul class="risks">${p.risks.map(r => h`<li><h3>${r.title}</h3><p>${r.detail}</p><p class="do">${r.check}</p></li>`)}</ul>
+    ${e ? h`<div class="tested"><h3>How the method did when tested on the past</h3>
+      <p>Same budget, same simulated prices, four planning dates in 2019. Real views collected by the first post each creator made in the next 30 days:</p>
+      <p class="key"><span><i class="k-us"></i>this method</span><span><i class="k-them"></i>paying the most-followed creators</span></p>
+      <div class="replay">${e.replay.rows.map(r => h`<span>${new Date(r.date + "T00:00").toLocaleDateString("en-IN", {day: "numeric", month: "short"})}</span>
+        <div>${bar("", r.ours_views, r.ours_missing, r.ours_bought)}${bar("them", r.most_followed_views, r.most_followed_missing, r.most_followed_bought)}</div>`)}</div>
+      <p>Four dates are few, and these were ordinary posts, not paid ones. For single posts, the forecast was only a little better than assuming a creator's usual views: typical miss ${full(e.median_error.influencer_intel)} against ${full(e.median_error.median10_base)} views, over ${full(e.posts)} posts.</p></div>` : ""}`);
+}
+
+function change(p) {
+  const items = p.what_would_change.map(w => w.trigger === "budget_increase"
+    ? h`<li><b>${rs(w.amount)} more</b> would add ${list(w.adds)}${w.drops.length ? ` and drop ${list(w.drops)}` : ""}.</li>`
+    : w.changes ? h`<li><b>If everyone landed at the low end</b> of their range, the better plan would add ${few(w.adds)} and drop ${few(w.drops)}.</li>`
+    : h`<li><b>If everyone landed at the low end</b> of their range, this would still be the best plan.</li>`);
+  const RULE = {"review penalty": "Creators with something worth checking lose 10% preference", "trend tie-break": "A rising topic settles near-ties",
+    "audit block": "Creators matching what you want to avoid are never bought"};
+  items.push(...p.rule_log.map(r => h`<li><b>${RULE[r.rule] || r.rule}.</b> Without that rule the plan would add ${few(r.without_it_adds)} and drop ${few(r.without_it_drops)}.</li>`));
+  put($("change"), h`<h2 id="changeH">What would change this plan</h2><ul>${items}</ul>`);
+}
+
+function method(p) {
+  const word = {rising: "rising", falling: "falling", flat: "steady", insufficient: "too few posts to say"}, pc = v => v == null ? "unknown" : (100 * v).toFixed(2) + "%";
+  put($("methodBody"), h`<p>${full(p.considered)} suitable creators were compared. The plan is the set with the highest preference score that fits the budget: expected views, held back a little for uncertainty. It is worked out again for every change.</p>
+    <h3>Topic trends (Trend Scout)</h3><ul>${p.evidence.trend.map(t => h`<li>${TOPICS[t.evidence.topic]}: ${word[t.status]}. Share of posts ${pc(t.evidence.share_prev_8w)} in the earlier 8 weeks, ${pc(t.evidence.share_last_4w)} in the last 4, from ${full(t.support_count)} posts. Only settles near-ties.</li>`)}</ul>
+    <h3>Forecasts (Influencer Intel)</h3><p>A model trained on past posts, version ${p.evidence.intel[0]?.model_version || "unknown"}. It uses only what was known on ${day(p.footer.planning_date)}.</p>
+    <h3>Checks (Campaign Auditor)</h3><p>Looks for unusual subscriber growth or views, too few posts on your topics, and words you asked to avoid. Open a creator above to see each check.</p>
+    <h3>Limits</h3><ul>${p.footer.limits.map(l => h`<li>${l}</li>`)}</ul>`);
+}
+
+function approval(p, done) {
+  const box = $("approveBox"), again = done && p.approved?.length && !p.approved.includes(p.version);
+  box.classList.toggle("done", !!done && !again);
+  $("approveBtn").disabled = !!done && !again;
+  $("approveBtn").textContent = done && !again ? `Version ${p.version} approved` : `Approve version ${p.version}`;
+  $("approveText").textContent = `${p.purchases.length} creators, ${rs(p.spend)} of ${rs(p.budget)}, about ${short(p.expected_views_total)} expected views.` +
+    (done && !again ? " This exact version is saved. Any change makes a new one to approve." : "");
+}
+
+function asks(p) {
+  const cut = Math.round(p.budget * .6 / 5000) * 5000, a = p.best_alternative?.alias;
+  put($("asks"), h`${[a && `Why not ${a}?`, cut >= 10000 && `Cut the budget to ${rs(cut)}`, "What could make this wrong?"].filter(Boolean)
+    .map(q => h`<button type="button" data-ask="${q}">${q}</button>`)}`);
+}
+
+function render(p) {
+  if (plan && plan.plan_id === p.plan_id && plan.version !== p.version) previous = plan;
   plan = p;
-  $("plan").hidden = false;
-  $("asof").textContent = "Planning as of " + p.footer.planning_date;
-  renderGoal(p);
-  $("notice").hidden = !p.notice; $("notice").textContent = p.notice || "";
-  $("totals").innerHTML = [["Total spend", rs(p.spend)], ["Unspent", rs(p.unspent)], ["Creators", p.purchases.length],
-    ["Expected views", n(p.expected_views_total)]].map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join("") +
-    `<div style="align-self:end">${esc(p.views_note)}</div>`;
-  $("buy").tBodies[0].innerHTML = p.purchases.map(x => `<tr>
-    <td class="alias">${esc(x.alias)}</td><td class="num">${rs(x.price)}</td><td class="num">${n(x.expected_views)}</td>
-    <td class="num">${n(x.low)} – ${n(x.high)}</td><td class="num">${n(x.usual_level)}</td>
-    <td class="why">${esc(x.reason)}${x.warnings.map(w => `<span class="warn">Worth checking: ${esc(w)}</span>`).join("")}</td></tr>`).join("")
-    || `<tr><td colspan="6">No creator fits this budget. Try a larger budget.</td></tr>`;
-  const a = p.best_alternative;
-  $("alt").innerHTML = `<h2>Best alternative</h2>` + (a ? `<p><b>${esc(a.alias)}</b>: ${rs(a.price)} simulated, expected ${n(a.expected_views)} views
-    (${n(a.low)} – ${n(a.high)}). It is the creator that costs this plan least to swap in.</p>
-    <button type="button" class="link" data-ask="Why not ${esc(a.alias)}?">Why not ${esc(a.alias)}?</button>` : `<p class="muted">No affordable alternative.</p>`);
-  $("change").innerHTML = `<h2>What would change this plan</h2><ul>` + p.what_would_change.map(w =>
-    w.trigger === "budget_increase" ? `<li>${rs(w.amount)} more budget would add ${esc(w.adds.join(", ") || "nobody")}${w.drops.length ? " and drop " + esc(w.drops.join(", ")) : ""}.</li>`
-    : w.changes ? `<li>If every creator only reached the low end of their range, the plan would add ${esc(w.adds.join(", ") || "nobody")} and drop ${esc(w.drops.join(", ") || "nobody")}.</li>`
-    : `<li>The plan holds even if every creator only reaches the low end of their range.</li>`).join("") +
-    (p.rule_log.length ? p.rule_log.map(r => `<li>The ${esc(r.rule)} changed the result: without it the plan would add ${esc(r.without_it_adds.join(", ") || "nobody")}.</li>`).join("") : "") + `</ul>`;
-  const c = p.comparison;
-  $("compare").hidden = !c;
-  if (c) $("compare").innerHTML = `<b>Before → after (version ${c.from_version} → ${p.version})</b><br>
-    Budget ${rs(c.budget_before)} → ${rs(c.budget_after)} · Spend ${rs(c.spend_before)} → ${rs(c.spend_after)} · Expected views ${n(c.views_before)} → ${n(c.views_after)}<br>
-    <span class="add">Added: ${esc(c.added.join(", ") || "none")}</span> · <span class="rem">Removed: ${esc(c.removed.join(", ") || "none")}</span>`;
-  $("versionLbl").textContent = `Version ${p.version}`;
-  $("approveBtn").disabled = false; $("approveBtn").textContent = "Approve plan";
-  document.querySelector(".approve").classList.remove("done");
-  $("approveNote").textContent = "Approving records this exact version.";
-  const ev = p.evidence;
-  $("evidenceBody").innerHTML =
-    `<h3>Trend Scout</h3>` + ev.trend.map(t => `<p>${esc(TOPICS[t.evidence.topic] || t.evidence.topic)}: <b>${esc(t.status)}</b> (${esc(t.support_count)} topic posts in 12 weeks; ${esc(t.effect_on_plan)})</p>`).join("") +
-    `<h3>Campaign Auditor</h3>` + ev.auditor.map(r => `<p><b>${esc(r.alias)}</b>: ${esc(r.status)}</p><ul>${r.evidence.map(c =>
-      `<li>${esc(c.check)}: ${esc(c.status)}, ${esc(c.reason)}${c.next_check !== "none" ? " (next: " + esc(c.next_check) + ")" : ""}</li>`).join("")}</ul>`).join("") +
-    `<h3>Influencer Intel</h3>` + ev.intel.map(r => `<p><b>${esc(r.alias)}</b>: expected ${n(r.evidence.expected_views)} (${n(r.evidence.low)} – ${n(r.evidence.high)}), usual ${n(r.evidence.usual_level)}, from ${esc(r.support_count)} past posts.</p>`).join("") +
-    `<p class="muted">${esc(p.footer.limits.join(" "))}</p>`;
-  $("foot").textContent = `Data: ${p.footer.data_source} · Platform: ${p.footer.platform} · Planning date: ${p.footer.planning_date} · ${p.footer.prices}`;
+  document.body.dataset.view = "plan";
+  $("start").hidden = $("goalForm").hidden = true; $("plan").hidden = false;
+  history.replaceState(null, "", "#" + p.plan_id);
+  $("asof").textContent = `Planning as of ${day(p.footer.planning_date)}, on English-language YouTube`;
+  goal(p);
+  $("headline").textContent = `Pay ${p.purchases.length} creator${p.purchases.length === 1 ? "" : "s"}. Expect about ${short(p.expected_views_total)} views.`;
+  $("subline").textContent = "Creators are shown by code, never by name. Prices are simulated. Views add up post by post, so one person can be counted more than once.";
+  put($("notes"), h`${p.notes.map(n => h`<p>${n}</p>`)}`);
+  ribbon(p); buy(p); alternative(p); wrong(p); change(p); method(p); asks(p); approval(p, p.approved?.includes(p.version));
+  put($("foot"), h`Data: ${p.footer.data_source}. Platform: ${p.footer.platform}. Planning date: ${day(p.footer.planning_date)}. ${p.footer.prices.replace(" x ", " × ")}`);
+  if (!p.approved?.includes(p.version)) reword(p);
 }
 
-function renderAnswer(a, isError) {
-  const box = $("answer");
-  box.hidden = false; box.className = "answer" + (isError ? " error" : "");
-  if (a.outcome === "forced") box.innerHTML = `<b>Why not ${esc(a.alias)}?</b> Forcing it in would push out ${esc(a.displaces.join(", ") || "nobody")}
-    and add ${esc(a.adds.join(", "))}, lowering the plan's preference score by ${n(Math.round(-a.preference_change))}.
-    The current plan scores higher. <button type="button" class="link" data-ask="Include ${esc(a.alias)}">Include it anyway</button>`;
-  else if (a.outcome === "not_possible") box.innerHTML = `${esc(a.message)}${a.substitute ? ` Closest substitute: <b>${esc(a.substitute)}</b>.` : ""}`;
-  else box.textContent = a.message || "";
+// the plan is already on screen; the AI's wording replaces the plain reasons when it arrives
+async function reword(p) {
+  if (p.purchases.every(x => x.reason_source === "llm")) return;
+  try {
+    const d = await call(`/plans/${p.plan_id}/explain`, {version: p.version});
+    if (plan !== p) return;
+    for (const x of p.purchases) {
+      [x.reason, x.reason_source] = d.reasons[x.alias] || [x.reason, x.reason_source];
+      const el = document.querySelector(`[data-why="${x.alias}"]`);
+      if (el) el.innerHTML = text(x.reason);
+    }
+  } catch { /* the plain reasons stay */ }
+}
+
+/* ---- conversation ---- */
+function answer(a) {
+  if (a.outcome === "forced") return h`<p>${a.alias} fits, but the plan would be weaker. It would push out ${list(a.displaces)}${a.adds.length > 1 ? ` and bring in ${list(a.adds.filter(x => x !== a.alias))}` : ""}, and ${views(a.views_change)}.</p>
+    <button type="button" class="plain" data-ask="Include ${a.alias}">Include ${a.alias} anyway</button>`;
+  if (a.outcome === "risks") return h`<p>${plan.risks[0]?.title}: ${plan.risks[0]?.detail}</p>${plan.tested ? h`<p>When tested on later posts, ${plan.tested.coverage_pct}% of results landed inside the 80% range.</p>` : ""}<a href="#wrong">See every risk and the test results</a>`;
+  return h`<p>${a.message}</p>${a.substitute ? h`<p>Closest suitable choice: ${a.substitute}.</p><button type="button" class="plain" data-ask="Why not ${a.substitute}?">Why not ${a.substitute}?</button>` : ""}`;
+}
+
+async function ask(msg) {
+  if (!plan || !msg || $("reviseBtn").disabled) return;
+  const say = (cls, body) => { const d = document.createElement("div"); d.className = cls; put(d, body); $("thread").append(d); $("thread").scrollTop = 1e6; return d; };
+  say("me", h`${msg}`);
+  const reply = say("them wait", h``);
+  $("reviseBtn").disabled = true; $("revise").value = "";
+  const finish = (body, bad) => { reply.className = "them" + (bad ? " error" : ""); put(reply, body); $("thread").scrollTop = 1e6; };
+  try {
+    const d = await call(`/plans/${plan.plan_id}/revise`, {message: msg, version: plan.version});
+    if (d.status === "ok") {
+      render(d); finish(h`<p>${d.notice}</p><a href="#main">See what changed</a>`);
+      scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+    } else if (d.status === "approved") { markApproved(d); finish(h`<p>Version ${d.version} is approved and saved.</p>`); }
+    else if (d.status === "answer") finish(answer(d.answer));
+    else finish(h`<p>${d.error}</p>`, true);
+  } catch (e) { finish(h`<p>${e.message}</p>`, true); $("revise").value = msg; }
+  $("reviseBtn").disabled = false;
+}
+
+function markApproved(d) { plan.approved = [...(plan.approved || []), d.version]; approval(plan, true); }
+
+/* ---- first screen and form ---- */
+async function make(body, first) {
+  const stop = working(first), buttons = document.querySelectorAll(".primary");
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    const d = await call("/plans", body);
+    status("");
+    if (d.status === "ok") { previous = plan = null; pending = ""; $("thread").textContent = ""; render(d); scrollTo(0, 0); $("headline").focus({preventScroll: true}); }
+    else return d;
+  } catch (e) { return {status: "error", error: e.message}; }
+  finally { stop(); buttons.forEach(b => { b.disabled = false; }); if (plan) approval(plan, plan.approved?.includes(plan.version)); }
 }
 
 $("briefForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const text = (pending ? pending + "\n" : "") + $("brief").value.trim();
-  if (!text) { status("Type a brief first.", "error"); return; }
-  busy($("planBtn"), true, "Planning…"); status("Reading the brief and running the three agents…");
-  try {
-    const d = await call("/plans", {brief: text});
-    if (d.status === "needs_input") {
-      pending = text; $("brief").value = "";
-      $("question").hidden = false; $("question").textContent = d.question; status("");
-      $("brief").placeholder = "Your answer";
-    } else if (d.status === "error") status(d.error, "error");
-    else { pending = ""; $("question").hidden = true; status(""); $("answer").hidden = true; renderPlan(d); }
-  } catch (err) { status(err.message, "error"); }
-  busy($("planBtn"), false);
+  const typed = $("brief").value.trim();
+  if (!typed) { $("question").hidden = false; $("question").textContent = "Describe the campaign first: what it is, who it is for, and the total budget."; $("brief").focus(); return; }
+  const brief = (pending ? pending + "\n" : "") + typed;
+  const d = await make({brief}, "Reading your brief and comparing creators.");
+  if (!d) return;
+  if (d.status === "needs_input") {
+    pending = brief; $("brief").value = ""; $("brief").placeholder = "Your answer"; $("brief").focus();
+    put($("question"), h`${d.question}`); $("question").hidden = false;
+  } else { status(`${d.error} You can also fill in the details yourself.`, true); openForm({}); }
 });
 
-$("editBtn").addEventListener("click", () => { $("goalForm").hidden = !$("goalForm").hidden; });
+function openForm(g, budget) {
+  $("g_product").value = g.product || ""; $("g_audience").value = g.audience || ""; $("g_objective").value = g.objective || "";
+  $("g_budget").value = budget || ""; $("g_excl").value = (g.exclusions || []).join(", ");
+  put($("g_topics"), h`${Object.entries(TOPICS).map(([k, v]) => h`<label><input type="checkbox" value="${k}" ${g.topics?.includes(k) ? "checked" : ""}>${cap(v)}</label>`)}`);
+  $("goalForm").hidden = false; $("goalForm").scrollIntoView({block: "nearest"}); $("g_product").focus({preventScroll: true});
+}
+$("manualBtn").addEventListener("click", () => openForm({}));
+$("goalCancel").addEventListener("click", () => { $("goalForm").hidden = true; });
 $("goalForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const topics = [...$("g_topics").querySelectorAll("input:checked")].map(i => i.value);
-  const fields = {product: $("g_product").value || null, audience: $("g_audience").value || null,
-    budget_inr: Number($("g_budget").value), topics, objective: plan?.interpreted.objective || null,
-    exclusions: $("g_excl").value.split(",").map(s => s.trim()).filter(Boolean)};
-  status("Re-planning with your assumptions…");
-  try {
-    const d = await call("/plans", {fields});
-    if (d.status === "ok") { status(""); $("goalForm").hidden = true; $("answer").hidden = true; renderPlan(d); }
-    else status(d.question || d.error || d.detail, "error");
-  } catch (err) { status(err.message, "error"); }
+  const v = id => $(id).value.trim() || null, topics = [...$("g_topics").querySelectorAll("input:checked")].map(i => i.value);
+  if (!topics.length) { status("Pick at least one thing the creators should post about.", true); return; }
+  const d = await make({fields: {product: v("g_product"), audience: v("g_audience"), objective: v("g_objective") || "awareness", budget_inr: Number($("g_budget").value),
+    topics, exclusions: $("g_excl").value.split(",").map(s => s.trim()).filter(Boolean)}}, "Comparing creators.");
+  if (d) status(d.question?.replace(/\bRs /g, "₹") || d.error, true);
 });
 
-async function revise(msg) {
-  if (!plan || !msg) return;
-  busy($("reviseBtn"), true, "Working…");
-  try {
-    const d = await call(`/plans/${plan.plan_id}/revise`, {message: msg});
-    if (d.status === "ok") { $("answer").hidden = true; renderPlan(d); $("revise").value = ""; }
-    else if (d.status === "approved") markApproved(d);
-    else if (d.status === "answer") renderAnswer(d.answer);
-    else renderAnswer({message: d.error}, true);
-  } catch (err) { renderAnswer({message: err.message}, true); }
-  busy($("reviseBtn"), false);
-}
-$("reviseForm").addEventListener("submit", e => { e.preventDefault(); revise($("revise").value.trim()); });
-document.addEventListener("click", e => { const q = e.target.dataset?.ask; if (q) { $("revise").value = q; revise(q); } });
-
-function markApproved(d) {
-  document.querySelector(".approve").classList.add("done");
-  $("approveBtn").disabled = true; $("approveBtn").textContent = "Approved";
-  $("approveNote").textContent = `Version ${d.version} approved and recorded.`;
-}
+/* ---- wiring ---- */
+$("reviseForm").addEventListener("submit", e => { e.preventDefault(); ask($("revise").value.trim()); });
 $("approveBtn").addEventListener("click", async () => {
-  if (!plan) return;
-  busy($("approveBtn"), true, "Approving…");
-  try {
-    const d = await call(`/plans/${plan.plan_id}/approve`, {version: plan.version});
-    if (d.status === "approved") markApproved(d); else { busy($("approveBtn"), false); $("approveNote").textContent = d.detail || "Could not approve."; }
-  } catch (err) { busy($("approveBtn"), false); $("approveNote").textContent = err.message; }
+  $("approveBtn").disabled = true;
+  try { markApproved(await call(`/plans/${plan.plan_id}/approve`, {version: plan.version})); }
+  catch (e) { $("approveBtn").disabled = false; $("approveText").textContent = e.message; }
 });
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.ask) { ask(t.dataset.ask); if (!t.closest(".desk")) $("desk").scrollIntoView({block: "nearest"}); }
+  if (t.dataset.example) { $("brief").value = t.dataset.example; $("brief").focus(); }
+  if (t.id === "editBtn") openForm(plan.interpreted, plan.budget);
+  if (t.dataset.row) { const r = $("row-" + t.dataset.row); r.open = true; r.scrollIntoView({block: "center"}); r.querySelector("summary").focus({preventScroll: true}); }
+});
+// pointing at a creator anywhere lights up the same creator in the ribbon and the list
+const point = e => {
+  const a = e.target.closest?.("[data-row]")?.dataset.row, x = plan?.purchases.find(p => p.alias === a);
+  document.querySelectorAll("[data-row].on").forEach(el => el.classList.remove("on"));
+  if (x) document.querySelectorAll(`[data-row="${a}"]`).forEach(el => el.classList.add("on"));
+  if ($("readout")) $("readout").textContent = x ? `${x.alias} costs ${rs(x.price)}, about ${short(x.expected_views)} expected views (${short(x.low)} to ${short(x.high)}).` : HINT;
+};
+document.addEventListener("pointerover", point); document.addEventListener("focusin", point);
+
+// a reload, or a link to a plan, opens its latest version
+if (/^#[0-9a-f]{12}$/.test(location.hash)) call("/plans/" + location.hash.slice(1)).then(render).catch(e => { history.replaceState(null, "", "/"); status(e.message, true); });
 }

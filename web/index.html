@@ -4,87 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpendWise AI</title>
-<link rel="icon" href="data:,">
+<meta name="description" content="Describe a campaign and a budget. See which creators to pay, what to expect and what could go wrong.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230F7C78' d='M0 8h19l-6 16H0z'/%3E%3Cpath fill='%2314284B' d='M23 8h9v16H17z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
 <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body data-view="start">
+<a class="skip" href="#main">Skip to the plan</a>
 <header class="top">
-  <div class="wrap row">
-    <b class="brand">SpendWise AI</b>
-    <span class="asof" id="asof">Planning as of 1 June 2019</span>
-  </div>
+  <a class="brand" href="/"><svg viewBox="0 0 32 16" aria-hidden="true"><path class="b1" d="M0 0h19l-6 16H0z"/><path class="b2" d="M23 0h9v16H17z"/></svg>SpendWise AI</a>
+  <p id="asof">Planning as of 1 June 2019, on English-language YouTube</p>
+  <a class="again" href="/">Start a new plan</a>
 </header>
 
-<main class="wrap">
-  <section id="start" class="card">
-    <h1>Who should you pay, and how much?</h1>
-    <p class="muted">Describe the campaign in a sentence or two, including the budget.</p>
+<main id="main">
+  <section id="start">
+    <h1>You have a budget and a product. Who should you pay?</h1>
     <form id="briefForm">
-      <label for="brief" class="sr">Campaign brief</label>
-      <textarea id="brief" rows="3" maxlength="2000" placeholder="We are launching sunscreen for college students. We have Rs 10 lakh."></textarea>
-      <div id="question" class="question" hidden></div>
-      <button type="submit" id="planBtn">Make a plan</button>
+      <label for="brief">Describe the campaign in your own words, with the total budget.</label>
+      <textarea id="brief" rows="3" maxlength="2000" placeholder="We need college students to notice our sunscreen. We have ₹10 lakh."></textarea>
+      <p id="question" class="question" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" id="planBtn" class="primary">Plan my budget</button>
+        <button type="button" class="plain" id="manualBtn">Fill in a form instead</button>
+      </div>
     </form>
+    <div class="examples"><span>Or try one:</span>
+      <button type="button" data-example="We're launching sunscreen for college students. We have ₹10 lakh.">Sunscreen for students, ₹10 lakh</button>
+      <button type="button" data-example="Affordable skincare range for people with acne. Budget is 6L. Avoid alcohol content.">Budget skincare, ₹6 lakh, no alcohol</button>
+    </div>
+    <div class="uncut" aria-hidden="true"><i></i></div>
   </section>
 
   <div id="status" class="status" role="status" aria-live="polite" hidden></div>
 
+  <form id="goalForm" class="goalform" hidden>
+    <h2>Campaign details</h2>
+    <label>Product <input id="g_product" maxlength="120"></label>
+    <label>Audience <input id="g_audience" maxlength="120"></label>
+    <label>Objective <input id="g_objective" maxlength="120" placeholder="awareness"></label>
+    <label>Total budget in rupees <input id="g_budget" type="number" min="1" step="1" inputmode="numeric" required></label>
+    <label>Avoid, separated by commas <input id="g_excl" maxlength="300" placeholder="alcohol, gambling"></label>
+    <fieldset><legend>What the creators should post about</legend><div id="g_topics"></div></fieldset>
+    <div class="actions"><button type="submit" class="primary">Plan with these details</button><button type="button" class="plain" id="goalCancel">Cancel</button></div>
+  </form>
+
   <div id="plan" hidden>
-    <section class="card" id="goal">
-      <div class="row between"><h2>Interpreted goal</h2><button type="button" class="link" id="editBtn">Edit assumptions</button></div>
-      <dl id="goalView" class="goal"></dl>
-      <form id="goalForm" class="goalform" hidden>
-        <label>Product <input id="g_product"></label>
-        <label>Audience <input id="g_audience"></label>
-        <label>Budget (Rs) <input id="g_budget" type="number" min="10000" step="5000" inputmode="numeric"></label>
-        <label>Avoid (comma separated) <input id="g_excl"></label>
-        <fieldset><legend>Creator topics</legend><div id="g_topics" class="checks"></div></fieldset>
-        <button type="submit">Re-plan with these</button>
-      </form>
+    <section class="lead" aria-labelledby="headline">
+      <p id="goal" class="goal"></p>
+      <h1 id="headline" tabindex="-1"></h1>
+      <p id="subline" class="subline"></p>
+      <div id="notes"></div>
+      <div id="ribbon"></div>
     </section>
 
-    <div id="notice" class="notice" hidden></div>
+    <div class="cols">
+      <div class="main">
+        <section aria-labelledby="buyH">
+          <div class="sechead"><h2 id="buyH">Who gets paid</h2>
+            <p class="key"><span><i class="k-dot"></i>expected views</span><span><i class="k-range"></i>80% range</span><span><i class="k-usual"></i>their usual post</span></p></div>
+          <div id="axis" class="axis" aria-hidden="true"></div>
+          <div id="buy"></div>
+        </section>
+        <section id="alt" aria-labelledby="altH"></section>
+        <section id="wrong" aria-labelledby="wrongH" tabindex="-1"></section>
+        <section id="change" aria-labelledby="changeH"></section>
+        <details id="method" class="method"><summary>How this plan was worked out</summary><div id="methodBody"></div></details>
+      </div>
 
-    <section class="card">
-      <h2>The purchase</h2>
-      <div class="totals" id="totals"></div>
-      <div class="scroll"><table id="buy">
-        <thead><tr><th>Creator</th><th>Simulated price</th><th>Expected views</th><th>80% range</th><th>Usual level</th><th>Why</th></tr></thead>
-        <tbody></tbody>
-      </table></div>
-    </section>
-
-    <section class="grid2">
-      <div class="card" id="alt"></div>
-      <div class="card" id="change"></div>
-    </section>
-
-    <section class="card">
-      <h2>Change the plan</h2>
-      <form id="reviseForm" class="row">
-        <label for="revise" class="sr">Change request</label>
-        <input id="revise" maxlength="1000" placeholder="Cut it to 6 lakh · Why not C012? · Remove C044">
-        <button type="submit" id="reviseBtn">Send</button>
-      </form>
-      <div id="answer" class="answer" hidden></div>
-      <div id="compare" class="compare" hidden></div>
-    </section>
-
-    <section class="card approve">
-      <div><b id="versionLbl"></b><p class="muted" id="approveNote">Approving records this exact version.</p></div>
-      <button type="button" id="approveBtn">Approve plan</button>
-    </section>
-
-    <details class="card" id="evidence">
-      <summary>Show evidence</summary>
-      <div id="evidenceBody"></div>
-    </details>
+      <aside class="desk" id="desk" aria-label="Challenge or approve the plan">
+        <h2>Challenge this plan</h2>
+        <div id="thread" class="thread" role="log" aria-live="polite"></div>
+        <form id="reviseForm">
+          <label for="revise" class="sr">Ask a question or request a change</label>
+          <input id="revise" maxlength="1000" autocomplete="off" placeholder="Ask, or change something">
+          <button type="submit" id="reviseBtn" class="primary">Send</button>
+        </form>
+        <div id="asks" class="asks"></div>
+        <div class="approve" id="approveBox"><p id="approveText"></p><button type="button" id="approveBtn" class="primary"></button></div>
+      </aside>
+    </div>
+    <a class="jump" href="#desk">Challenge or approve</a>
   </div>
 </main>
 
-<footer class="wrap foot" id="foot">
-  Data: YouNiverse (Ribeiro and West), CC BY 4.0 · Platform: YouTube (English), Howto &amp; Style · Planning date: 2019-06-01 · Prices are simulated.
-</footer>
+<footer id="foot">Data: YouNiverse (Ribeiro and West), CC BY 4.0. All prices are simulated.</footer>
 <script src="/static/app.js"></script>
 </body>
 </html>

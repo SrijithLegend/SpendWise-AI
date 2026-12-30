@@ -26,8 +26,8 @@ def robust_outlier(history, latest, z_limit, what):
         return "review", f"{what} never varies (MAD 0), cannot judge spread", f"look at the raw {what} series"
     z = abs(latest - med) / mad
     if z > z_limit:
-        return "review", f"latest {what} is far outside the usual range ({z:.1f} MADs)", f"check the {what} spike by hand"
-    return "pass", f"latest {what} within usual range ({z:.1f} MADs)", "none"
+        return "review", f"latest {what} far outside the usual range ({z:.1f} times the typical swing)", f"check the {what} spike by hand"
+    return "pass", f"latest {what} within the usual range ({z:.1f} times the typical swing)", "none"
 
 
 def check(alias, sub_deltas, recent_lv, past_lv, topic_support, tokens, exclusions, cfg):
