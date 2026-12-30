@@ -25,6 +25,7 @@ from src.planning.risks import risks, tested
 
 WEB = Path("web")
 KEEP = 50  # plans held in memory; older ones are rebuilt from the database
+NO_SALES = "This plan aims for views. The data cannot show whether posts lead to sales or a return on spend."
 SALES = re.compile(r"\b(sales?|roi|revenue|conversions?|purchases|installs?|sign[- ]?ups?|leads)\b", re.I)
 LIMITS = ["Views and likes were recorded in Oct-Nov 2019, after the planning date.",
           "English-language YouTube only, mostly not India-specific; nothing generalises to Instagram.",
@@ -130,7 +131,7 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         shown = set(chosen) | ({alt} if alt else set())
         notes = []
         if SALES.search(f"{brief.objective or ''} {inputs['brief_text']}"):
-            notes.append("This plan aims for views. The data cannot show whether posts lead to sales or a return on spend.")
+            notes.append(NO_SALES)
         v = {"status": "ok", "plan_id": p["id"], "version": len(p["versions"]) + 1, "undo_to": inputs["prev"],
              "interpreted": {**brief.model_dump(exclude={"question"}), "budget_inr": budget},
              "purchases": [dict(item(a), reason=reasons[a][0], reason_source=reasons[a][1]) for a in chosen],
@@ -285,6 +286,8 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         intent, alias, v = r["intent"], r.get("alias"), last["version"]
         if intent == "approve":
             return record(p)
+        if intent in ("risks", "question") and SALES.search(message):  # answered here, whatever the AI would say
+            return say(NO_SALES)
         if intent == "risks":
             return say("Here is what could make this plan wrong, and how the forecasts did when tested.", outcome="risks")
         if intent == "question":

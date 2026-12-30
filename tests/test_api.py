@@ -184,9 +184,13 @@ def test_risks_are_specific_and_need_no_ai(client):
 
 
 def test_sales_goal_gets_a_plain_caveat(client):
-    c, _, _ = client
+    c, llm, _ = client
     assert "sales" in new_plan(c, objective="drive sales")["notes"][0]
-    assert new_plan(c, objective="awareness")["notes"] == []
+    p = new_plan(c, objective="awareness")
+    assert p["notes"] == []
+    for intent in ("risks", "question"):
+        llm.revisions.append(dict(intent=intent, alias=None, budget_text=None, brief_change=None))
+        assert "cannot show whether posts lead to sales" in say(c, p, "Will this increase our sales?").json()["answer"]["message"]
 
 
 def test_questions_are_grounded(client):

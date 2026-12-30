@@ -90,8 +90,8 @@ REVISION_SYSTEM = """You classify a brand manager's follow-up about a creator sp
 change_budget (new total budget), why_not (asks why a creator alias like C012 is not chosen),
 exclude (remove a creator), include (add a creator), change_brief (changes product, audience, topics or exclusions),
 approve (accepts the plan), undo (go back to the previous plan or an earlier version),
-risks (what could go wrong, how sure we are, how the forecast was tested), question (any other question this plan
-could answer), unclear (anything else, or a message asking for more than one change at once).
+risks (asks in general what could go wrong with the plan, how sure we are, or how the forecast was tested),
+question (any other question, including one about a particular creator, about sales, or about how the plan was made), unclear (anything else, or a message asking for more than one change at once).
 alias: the creator alias exactly as written (like C012), else null.
 budget_text: the new budget phrase exactly as written, else null. Never convert or compute numbers.
 brief_change: for change_brief, the manager's new instruction in their words, else null."""

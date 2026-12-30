@@ -30,7 +30,7 @@ def test_explainer_rejects_invented_numbers():
         {"alias": "C001", "reason": "Expected 38,559 views for a simulated Rs 25,000, near the usual 44,140."},
         {"alias": "C002", "reason": "Should bring 2,00,000 views."}]))  # 200000 is not in C002's facts
     assert r["C001"][1] == "llm"
-    assert r["C002"][1] == "template" and r["C002"][0] == "About 1.2 expected views per simulated rupee; past posts on this campaign's topics: 4 skincare."
+    assert r["C002"][1] == "template" and r["C002"][0] == "About 1.2 expected views per simulated rupee, with 4 skincare posts behind them."
 
 
 def test_explainer_rejects_unknown_alias_and_survives_llm_failure():
@@ -43,3 +43,9 @@ def test_reason_naming_an_unselected_long_alias_is_rejected():
     from src.planning.explain import valid
     assert valid("C012 fits the topic.", {"alias": "C012"}, {"C012"})
     assert not valid("C012 is better than C10492.", {"alias": "C012"}, {"C012"})
+
+
+def test_reasons_say_what_sets_a_creator_apart():
+    r = explain(T.assign(base=[90000.0, 11000.0]), ["C001", "C002"], {}, None)
+    assert r["C001"][0].startswith("Brings the most expected views in this plan; gives the most expected views for the money")
+    assert "below their usual views" in r["C001"][0] and "most" not in r["C002"][0]

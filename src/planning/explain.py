@@ -21,11 +21,33 @@ def indian(n) -> str:
     return ",".join(([head] if head else []) + pairs + [tail])
 
 
-def facts(r, trend_status: dict) -> dict:
+NAMES = {"college_student": "student-life", "budget": "affordable-product"}
+
+
+def standouts(s) -> dict:
+    """What sets each bought creator apart inside this plan, in words worked out here, not by the AI."""
+    out = {a: [] for a in s.alias}
+    if len(s) > 1:
+        rate = s.point / s.price
+        out[s.alias[s.point.idxmax()]].append("brings the most expected views in this plan")
+        out[s.alias[rate.idxmax()]].append("gives the most expected views for the money in this plan")
+        for k in [c for c in s.columns if c.startswith("topic_support_")]:
+            if s[k].max() > 0:
+                name = k[len("topic_support_"):]
+                out[s.alias[s[k].idxmax()]].append(f"has the most {NAMES.get(name, name)} posts in this plan")
+    for r in s.itertuples():
+        x = (r.point + 1) / (r.base + 1)
+        if x >= 1.1 or x <= 0.9:
+            out[r.alias].append(f"next post is forecast {'above' if x > 1 else 'below'} their usual views")
+    return out
+
+
+def facts(r, trend_status: dict, stands_out=()) -> dict:
     f = {"alias": r.alias, "expected_views": indian(r.point), "range_80pct": f"{indian(r.low)} to {indian(r.high)}",
          "expected_views_per_simulated_rupee": f"{r.point / r.price:.1f}", "usual_level_views": indian(r.base), "simulated_price_inr": indian(r.price),
          "audit": r.audit_status, "warnings": list(r.warnings),
-         "topic_posts": {k[len("topic_support_"):]: int(getattr(r, k)) for k in r._fields if k.startswith("topic_support_")},
+         "stands_out": list(stands_out),
+         "topic_posts": {NAMES.get(k[len("topic_support_"):], k[len("topic_support_"):]): int(getattr(r, k)) for k in r._fields if k.startswith("topic_support_")},
          "topic_trends": trend_status}
     return f
 
@@ -39,9 +61,11 @@ def allowed(f: dict) -> set[str]:
 
 
 def template(f: dict) -> str:
-    posts = ", ".join(f"{n} {k.replace('_', '/')}" for k, n in f["topic_posts"].items() if n)
-    return (f"About {f['expected_views_per_simulated_rupee']} expected views per simulated rupee"
-            + (f"; past posts on this campaign's topics: {posts}." if posts else "."))
+    posts = [f"{n} {k}" for k, n in f["topic_posts"].items() if n]
+    lead = "; ".join(f["stands_out"])
+    return ((lead[0].upper() + lead[1:] + ". " if lead else "")
+            + f"About {f['expected_views_per_simulated_rupee']} expected views per simulated rupee"
+            + (f", with {' and '.join(posts)} posts behind them." if posts else "."))
 
 
 def valid(reason: str, f: dict, aliases: set[str]) -> bool:
@@ -61,14 +85,20 @@ class Reasons(BaseModel):
 
 
 SYSTEM = """You explain a creator spending plan to a brand manager in plain words.
-For each creator give ONE short sentence on why they were bought. Use only the facts given.
+For each creator give ONE short sentence, under 30 words, on why they earned a place in this plan. Mention everything
+in stands_out, including anything unflattering, then add their past posts on the campaign's topics or their views per
+simulated rupee. Sound like a colleague giving a reason, not a record of facts. Never open with the alias.
+The page already shows the alias, price, expected views, range and warnings beside your sentence, so do not repeat those.
+Use only the facts given. Nothing is known about the audience, so never claim who watches.
 Copy any number exactly as it appears in the facts; never compute, round or invent a number.
 Refer to creators only by alias. Say "simulated" for prices. Unusual metrics are "worth checking", never fraud."""
 
 
 def explain(t, selected, trend_status, llm) -> dict:
     """{alias: (reason, source)} where source is 'llm' or 'template'."""
-    rows = {r.alias: facts(r, trend_status) for r in t[t.alias.isin(selected)].itertuples()}
+    s = t[t.alias.isin(selected)]
+    stands = standouts(s)
+    rows = {r.alias: facts(r, trend_status, stands[r.alias]) for r in s.itertuples()}
     out = {a: (template(f), "template") for a, f in rows.items()}
     if not rows or llm is None:
         return out
@@ -78,7 +108,8 @@ def explain(t, selected, trend_status, llm) -> dict:
         return out
     for r in got.reasons:
         if r.alias in rows and valid(r.reason, rows[r.alias], set(rows)):
-            out[r.alias] = (r.reason, "llm")
+            text = r.reason.strip().removeprefix(r.alias + " ")  # the page already shows the alias beside it
+            out[r.alias] = (text[:1].upper() + text[1:], "llm")
     return out
 
 
