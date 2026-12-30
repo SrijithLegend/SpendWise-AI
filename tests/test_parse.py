@@ -97,15 +97,15 @@ def test_client_missing_or_rejected_key_is_llm_error(monkeypatch):
 def test_client_retries_temporary_errors_only(monkeypatch):
     client, sent = fake_post(monkeypatch, (503, {}), reply(" 42 "))
     assert client.text("s", "u") == "42" and len(sent) == 2
-    client, sent = fake_post(monkeypatch, (429, {"error": {"code": "quota_exceeded"}}))
-    with pytest.raises(LLMError, match="daily limit"):
-        client.text("s", "u")
-    assert len(sent) == 1
+    used_up = (429, {"error": {"code": "quota_exceeded"}})
+    client, sent = fake_post(monkeypatch, used_up, reply("a"), reply("b"))
+    assert client.text("s", "u") == "a" and client.text("s", "u") == "b"  # the second model takes over
+    assert [x["model"] for x in sent] == [client.models[0], client.models[1], client.models[1]]
     live = {"error": {"code": "too_many_requests", "message": "Rate limit exceeded for model gemini-helium (limit: 20 requests per day on Free Tier)."}}
-    client, sent = fake_post(monkeypatch, (429, live))  # what the live service sends for a used-up day
+    client, sent = fake_post(monkeypatch, (429, live), used_up)  # what the live service sends for a used-up day
     with pytest.raises(LLMError, match="daily limit"):
         client.text("s", "u")
-    assert len(sent) == 1
+    assert len(sent) == 2
 
 
 def test_client_structured_output_is_validated(monkeypatch):
@@ -149,3 +149,26 @@ def test_plain_commands_skip_the_llm_and_others_do_not():
     for text in ("cut it by 2 lakh", "don't approve", "why not C012 instead of C10492?", "cut it to 6 lakh and drop C012",
                  "cut it to $5000", "approve if C012 is out"):
         assert quick_revision(text) is None
+
+
+def test_plain_questions_need_no_ai():
+    from src.llm.parse import quick_revision
+    for text, intent in {"Why didn't you pick C012?": "why_not", "why isn't C012 in the plan": "why_not", "undo": "undo",
+                         "go back to version 2": "undo", "What could make this wrong?": "risks",
+                         "Cut the budget to 6,00,000.": "change_budget"}.items():
+        assert quick_revision(text).intent == intent, text
+    assert quick_revision("cut it to 6 lakh and remove C012") is None
+
+
+def test_currency_conflict_asks_then_accepts_the_answer():
+    from src.llm.parse import BriefDraft, parse_brief
+
+    class L:
+        def structured(self, s, text, schema, timeout=None):
+            return BriefDraft(product="sunscreen", audience=None, objective=None, budget_text="Rs 10 lakh" if "10 lakh" in text else None,
+                              exclusions=[], timing=None, topics=["sunscreen"], inferred_fields=[])
+    b = parse_brief("Sunscreen launch, Rs 10 lakh or $12,000", L())
+    assert "another currency" in b.question and b.budget_inr is None
+    b = parse_brief("Sunscreen launch, Rs 10 lakh or $12,000\n6L", L())
+    assert b.budget_inr == 600000 and b.question is None and "objective" in b.inferred_fields
+    assert parse_brief("Sunscreen launch\nfor people aged 18", L()).budget_inr is None

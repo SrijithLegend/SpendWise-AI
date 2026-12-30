@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from src.llm.client import LLMError
 
-TIMEOUT = 10  # seconds; a slow AI service must not hold up a finished plan, so the template is used instead
+TIMEOUT = 45  # seconds; asked for after the plan is shown, so a slow AI service never holds it up
 NUM = re.compile(r"(?<![A-Za-z0-9])\d[\d,]*(?:\.\d+)?")
 
 
@@ -80,3 +80,18 @@ def explain(t, selected, trend_status, llm) -> dict:
         if r.alias in rows and valid(r.reason, rows[r.alias], set(rows)):
             out[r.alias] = (r.reason, "llm")
     return out
+
+
+ASK = """You answer a brand manager's question about the creator spending plan below, in at most three short plain sentences.
+Use only the facts given and copy numbers exactly as written; never compute, round or invent one. Creators are known only
+by alias. Prices are simulated. Views are not unique reach and say nothing about sales. If the facts do not answer the
+question, say so. Unusual metrics are "worth checking", never fraud."""
+
+
+def answer(question: str, plan_facts: dict, llm) -> str:
+    """A grounded reply, or a plain refusal when the AI brings in a number or creator the plan does not contain."""
+    text = llm.text(ASK, f"FACTS\n{plan_facts}\n\nQUESTION\n{question}", timeout=TIMEOUT).strip()
+    known = set(re.findall(r"\bC\d{3,}\b", str(plan_facts)))
+    if numbers(text) <= allowed(plan_facts) and set(re.findall(r"\bC\d{3,}\b", text)) <= known:
+        return text
+    return "I could not answer that using only this plan's evidence. Try asking about one creator, the budget or the risks."

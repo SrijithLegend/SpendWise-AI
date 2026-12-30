@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from src.model import train
 from src.model.predict import ART, FEATURES, load, predict
 
 N, SEED = 200, 0
+MODEL = "gemini-3.5-flash-lite"  # one model for every post; gemini-helium allows only 20 free requests a day
 WORKERS, MAX_FAILED = 4, 8  # requests at once; failures before giving up on this run
 SYSTEM = ("You forecast YouTube video views. You get anonymised numbers about one creator's history before an "
           "upcoming post. Reply with one whole number: your best guess of that post's view count. No other text.")
@@ -50,7 +52,7 @@ def parse_views(raw: str):
 
 
 def key(p: str) -> str:
-    return hashlib.sha1((SYSTEM + "\n" + p).encode()).hexdigest()
+    return hashlib.sha1((MODEL + "\n" + SYSTEM + "\n" + p).encode()).hexdigest()
 
 
 def answers(prompts, llm, cache: Path) -> list[str]:
@@ -78,17 +80,30 @@ def answers(prompts, llm, cache: Path) -> list[str]:
     return [have[key(p)] for p in prompts]
 
 
+def patient(prompts, llm, cache: Path, pause=60) -> list[str]:
+    """answers(), waiting out per-minute limits for as long as each pass adds replies to the cache."""
+    size = lambda: cache.stat().st_size if cache.exists() else 0
+    while True:
+        before = size()
+        try:
+            return answers(prompts, llm, cache)
+        except LLMError:
+            if size() == before:
+                raise
+            time.sleep(pause)
+
+
 def run(split="test", features=train.DEFAULT, out="reports", llm=None):
     if split == "test" and not (ART / "FROZEN").exists():
         raise SystemExit("Refusing Test: run it once, after freezing model and policy (create artifacts/FROZEN).")
     if llm is None:
-        from src.llm.client import Client, MODEL
-        llm = Client()
+        from src.llm.client import Client
+        llm = Client((MODEL,))
         llm.name = MODEL
     d = subset(pd.read_parquet(features), split)
     o = Path(out)
     o.mkdir(parents=True, exist_ok=True)
-    raw = answers([prompt(r) for r in d.itertuples()], llm, o / f"llm_baseline_cache_{split}.jsonl")
+    raw = patient([prompt(r) for r in d.itertuples()], llm, o / f"llm_baseline_cache_{split}.jsonl")
     guess = np.array([parse_views(x) for x in raw], dtype=float)
     ok = ~np.isnan(guess)
     model, q = load()

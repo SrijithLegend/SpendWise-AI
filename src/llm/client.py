@@ -7,24 +7,40 @@ import requests
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
-MODEL = "gemini-helium"
+MODELS = ("gemini-helium", "gemini-3.5-flash-lite")  # the second is used once the first one's daily limit is used up
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 WAITS = (1, 3)  # seconds before each retry of a temporary failure
+REST = 3600  # seconds before a used-up model is tried again
 
 
 class LLMError(Exception):
     """Any LLM failure. Callers keep the last plan and show a clear message."""
 
 
+class DailyLimit(LLMError):
+    pass
+
+
 class Client:
-    def __init__(self):
+    def __init__(self, models=MODELS):
         load_dotenv()
+        self.models, self.used_up = models, {}
 
     def _call(self, system: str, user: str, timeout: float = 30, **extra) -> str:
+        for m in self.models:
+            if time.monotonic() < self.used_up.get(m, 0):
+                continue
+            try:
+                return self._ask(m, system, user, timeout, **extra)
+            except DailyLimit:
+                self.used_up[m] = time.monotonic() + REST
+        raise DailyLimit("The AI service's daily limit is used up.")
+
+    def _ask(self, model: str, system: str, user: str, timeout: float, **extra) -> str:
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             raise LLMError("The AI service is not configured (no API key on the server).")
-        body = {"model": MODEL, "system_instruction": system, "input": user, "store": False,
+        body = {"model": model, "system_instruction": system, "input": user, "store": False,
                 "generation_config": {"thinking_level": "low", "max_output_tokens": 8192}, **extra}
         for wait in (*WAITS, None):
             try:
@@ -50,7 +66,7 @@ class Client:
         if r.status_code in (401, 403) or "API key" in str(error.get("message")):  # invalid key: 400 in practice
             raise LLMError("The AI service is not configured (the API key was not accepted).")
         if used_up:
-            raise LLMError("The AI service's daily limit is used up.")
+            raise DailyLimit("The AI service's daily limit is used up.")
         if r.status_code == 429:
             raise LLMError("The AI service is busy. Try again in a minute.")
         if not r.ok or code:

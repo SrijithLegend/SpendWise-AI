@@ -10,3 +10,6 @@
 !data/processed/snapshot.parquet
 !data/processed/snapshot_meta.json
 **/__pycache__
+!reports/coverage_test.csv
+!reports/metrics_test.csv
+!reports/backtest.csv

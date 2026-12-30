@@ -9,9 +9,12 @@ from pydantic import BaseModel, ConfigDict
 from src.data.features import TOPICS, topic_flags
 
 Topic = Literal["skincare", "sunscreen", "college_student", "budget"]
-Intent = Literal["change_budget", "why_not", "exclude", "include", "change_brief", "approve", "unclear"]
+Intent = Literal["change_budget", "why_not", "exclude", "include", "change_brief", "approve", "undo",
+                 "risks", "question", "unclear"]
 UNITS = {"lakh": 10**5, "lakhs": 10**5, "lac": 10**5, "lacs": 10**5, "l": 10**5,
          "crore": 10**7, "crores": 10**7, "cr": 10**7, "k": 10**3, "thousand": 10**3}
+FOREIGN_SUM = re.compile(r"[$€£]\s*\d|\d\s*(?:usd|dollars?|eur|euros?|gbp|pounds?)\b", re.I)
+MONEY = re.compile(r"rs\.?\s*\d|₹\s*\d|inr|\d\s*(?:lakhs?|lacs?|crores?|cr|l|k|thousand|rupees?)\b|\d{4,}|\d,\d", re.I)
 FOREIGN = re.compile(r"\$|€|£|\b(usd|dollars?|eur|euros?|gbp|pounds?)\b", re.I)
 AMOUNT = re.compile(r"(-|minus\s*)?(\d[\d,]*(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr|thousand|k|l)?(?![a-z])", re.I)
 
@@ -86,7 +89,9 @@ Do not invent facts or numbers."""
 REVISION_SYSTEM = """You classify a brand manager's follow-up about a creator spending plan into one intent:
 change_budget (new total budget), why_not (asks why a creator alias like C012 is not chosen),
 exclude (remove a creator), include (add a creator), change_brief (changes product, audience, topics or exclusions),
-approve (accepts the plan), unclear (anything else).
+approve (accepts the plan), undo (go back to the previous plan or an earlier version),
+risks (what could go wrong, how sure we are, how the forecast was tested), question (any other question this plan
+could answer), unclear (anything else, or a message asking for more than one change at once).
 alias: the creator alias exactly as written (like C012), else null.
 budget_text: the new budget phrase exactly as written, else null. Never convert or compute numbers.
 brief_change: for change_brief, the manager's new instruction in their words, else null."""
@@ -102,8 +107,15 @@ def parse_brief(text: str, llm) -> Brief:
     b = Brief(**d.model_dump(exclude={"budget_text"}))
     topics = set(d.topics) | {k for k in TOPICS if topic_flags(pd.Series([text]))[f"topic_{k}"].iat[0]}
     b.topics = [k for k in TOPICS if k in topics]
-    span = _verbatim(d.budget_text, text)
+    if not b.objective:
+        b.objective = "awareness"  # the data holds views only, so this is the one goal it can serve
+        b.inferred_fields = [*b.inferred_fields, "objective"]
+    lines = [x for x in text.splitlines() if x.strip()]
+    answered = len(lines) > 1 and MONEY.search(lines[-1]) or None  # a later line corrects an earlier amount
+    span = lines[-1] if answered else _verbatim(d.budget_text, text)
     try:
+        if not answered and FOREIGN_SUM.search(text):
+            raise AmountError("the brief mentions another currency; budgets must be in rupees")
         b.budget_inr = parse_amount(span or "")
     except AmountError as e:
         b.question = f"What is the total budget in rupees? ({e})"
@@ -113,7 +125,9 @@ def parse_brief(text: str, llm) -> Brief:
 
 
 ALIAS = r"(?P<alias>c\d+)"
-QUICK = [("why_not", rf"why not {ALIAS}"), ("exclude", rf"(?:remove|drop|exclude) {ALIAS}"),
+QUICK = [("why_not", rf"why (?:not|did ?n[o']?t you (?:pick|choose|buy)|is ?n[o']?t) {ALIAS}(?: in(?: the plan)?| chosen| picked)?"),
+         ("undo", r"undo(?: that| it| this)?|go back(?: to (?:the )?(?:previous|last) (?:plan|version)| to version \d+)?"),
+         ("risks", r"what (?:could|can|might) (?:make (?:this|it|the plan) (?:go )?wrong|go wrong)"), ("exclude", rf"(?:remove|drop|exclude) {ALIAS}"),
          ("include", rf"(?:include|add) {ALIAS}"), ("approve", r"approve(?: it| the plan| this plan)?"),
          ("change_budget", r"(?:cut|reduce|increase|raise|change|set) (?:it|the budget|budget) to "
                            r"(?P<budget>(?:rs\.? ?|₹ ?)?\d[\d,.]* ?(?:lakhs?|lacs?|crores?|cr|thousand|k|l)?)")]
@@ -138,6 +152,9 @@ def parse_revision(text: str, llm, known_aliases) -> dict:
         if not alias or alias not in set(known_aliases) or not _verbatim(d.alias, text):
             return {"intent": "unclear", "message": "Which creator? Use an alias from the plan, like C012."}
         out["alias"] = alias
+    if d.intent == "undo":
+        m = re.search(r"\bversion (\d+)", text, re.I)
+        out["version"] = int(m.group(1)) if m else None
     if d.intent == "change_budget":
         try:
             out["budget_inr"] = parse_amount(_verbatim(d.budget_text, text) or "")
@@ -146,5 +163,5 @@ def parse_revision(text: str, llm, known_aliases) -> dict:
     if d.intent == "change_brief":
         out["brief_change"] = d.brief_change or text
     if d.intent == "unclear":
-        out["message"] = "I can change the budget, explain why a creator was not chosen, add or remove a creator, change the brief, or approve."
+        out["message"] = "Ask for one change at a time. I can change the budget, explain why a creator was not chosen, add or remove a creator, change the brief, go back, or say what could go wrong."
     return out

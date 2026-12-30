@@ -134,3 +134,38 @@ def test_topic_fit_needs_product_posts_only_for_product_campaigns():
     assert topic_fit(c, ["skincare", "college_student"], pool).tolist() == [False, True, False, False]
     assert topic_fit(c, ["skincare", "sunscreen", "college_student"], pool).tolist() == [False, True, True, False]
     assert topic_fit(c, ["college_student"], pool).tolist() == [True, False, False, False]
+
+
+def handbook():
+    """The worked example: invented test points, one post each."""
+    t = table([9, 6, 4, 7], [500000, 300000, 200000, 400000])
+    return t.assign(alias=list("ABCD"), value=[9.0, 6.0, 4.0, 7.0], value_base=[9.0, 6.0, 4.0, 7.0])
+
+
+def test_worked_budget_change():
+    t = handbook()
+    assert set(O.plan(t, 1_000_000)["selected"]) == set("ABC")
+    w = O.why_not(t, 1_000_000, "D", list("ABC"))
+    assert set(w["plan"]["selected"]) == set("BCD") and w["plan"]["spend"] == 900000 and w["preference_change"] == -2
+    assert set(O.plan(t, 600_000)["selected"]) == set("CD")
+
+
+def test_each_agent_can_change_the_purchase_alone():
+    from src.planning.decide import decide
+    pricing = {"rate_per_subscriber": 0.5, "round_to": 5000, "minimum": 10000}
+    c = pd.DataFrame({"alias": ["C001", "C002"], "base": [100.0, 100.0], "hist_count": [50, 50],
+                      "topic_support_skincare": [20, 0], "topic_support_budget": [0, 20], "log_subs": np.log1p([20000, 20000])})
+
+    def bought(points=(100, 101), status=("pass", "pass"), skincare="flat"):
+        p = np.array(points, float)
+        preds = pd.DataFrame({"status": "ok", "point": p, "low": p / 2, "high": p * 2})
+        audits = [{"alias": a, "status": s, "evidence": []} for a, s in zip(c.alias, status)]
+        t = decide(c, preds, {"skincare": {"status": skincare}, "budget": {"status": "flat"}}, audits,
+                   ["skincare", "budget"], POLICY, pricing)
+        return O.plan(t, 10000)["selected"]
+    assert bought() == ["C002"]
+    assert bought(points=(103, 101)) == ["C001"]                       # forecast
+    assert bought(status=("pass", "review")) == ["C001"]               # audit warning
+    assert bought(points=(1, 1e9), status=("pass", "blocked")) == ["C001"]  # no forecast admits a blocked creator
+    assert bought(skincare="rising") == ["C001"]                       # trend breaks a near-tie
+    assert bought(points=(90, 101), skincare="rising") == ["C002"]     # but only a near-tie

@@ -1,5 +1,7 @@
 """Influencer Intel predictions: point, 80% range, status. Shared by train/calibrate/evaluation/app."""
+import hashlib
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import joblib
@@ -34,6 +36,13 @@ def scale(df):
 
 def load():
     return joblib.load(ART / "intel.joblib"), json.loads((ART / "calibration.json").read_text())["q"]
+
+
+@lru_cache
+def version() -> str:
+    """Short fingerprint of the trained model and its calibration, so a purchase traces back to them."""
+    files = [ART / "intel.joblib", ART / "calibration.json"]
+    return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10] if all(f.exists() for f in files) else "untrained"
 
 
 def predict(df: pd.DataFrame, model, q: float) -> pd.DataFrame:
