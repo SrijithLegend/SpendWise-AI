@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from src.data import features as F
+from src.data.gate import hand_row
 
 
 def synth(seed=0, n_ch=4, n=80):
@@ -53,3 +54,12 @@ def test_topic_flags_whole_word():
     assert t.topic_skincare.tolist() == [True, False, False]
     assert t.topic_college_student.tolist() == [False, False, True]
     assert t.topic_budget.tolist() == [False, False, True]
+
+
+def test_gate_hand_row_matches_when_posts_share_a_day():
+    """Upload dates have no time of day; the hand check must break ties by file order like the pipeline."""
+    v, s = synth(seed=4, n_ch=1, n=400)
+    v["upload_date"] = (pd.to_datetime(v.upload_date).dt.to_period("M").dt.start_time).astype(str)  # many ties
+    f = F.build(v, s)
+    v["upload_date"] = pd.to_datetime(v.upload_date)
+    assert hand_row(v, s, f)["match"]

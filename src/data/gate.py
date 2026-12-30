@@ -11,7 +11,7 @@ from src.data.features import TOPICS, topic_flags
 def hand_row(v, s, f):
     """Rebuild one test-period feature row from raw tables with plain pandas; compare to pipeline."""
     row = f[f.split == "test"].sample(1, random_state=7).iloc[0]
-    g = v[v.channel_id == row.channel_id].sort_values("upload_date")
+    g = v[v.channel_id == row.channel_id].sort_values("upload_date", kind="stable")  # same-day ties: file order
     hist = g[g.upload_date <= row.upload_date - pd.Timedelta(days=30)]
     last = hist.tail(10)
     snap = s[(s.channel == row.channel_id) & (s.datetime <= row.upload_date - pd.Timedelta(days=7))].tail(1)
