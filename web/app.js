@@ -20,13 +20,14 @@ const few = a => a.length > 6 ? `${a.slice(0, 4).join(", ")} and ${a.length - 4}
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const day = d => new Date(d + "T00:00").toLocaleDateString("en-IN", {day: "numeric", month: "long", year: "numeric"});
 
+const DOWN = "The planner isn't running or can't be reached. If it runs on this computer, double-click start.bat, wait a few seconds, then try again.";
 let plan = null, previous = null, pending = "";
 
 async function call(url, body) {
   let r;
   try {
     r = await fetch(url, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-  } catch { throw new Error("The planner can't be reached. Check your connection and try again."); }
+  } catch { throw new Error(DOWN); }
   const data = await r.json().catch(() => null);
   if (!r.ok && !data?.status) throw new Error(typeof data?.detail === "string" ? data.detail : `Something went wrong (${r.status}). Try again.`);
   return data;
@@ -244,7 +245,8 @@ $("briefForm").addEventListener("submit", async e => {
   if (d.status === "needs_input") {
     pending = brief; $("brief").value = ""; $("brief").placeholder = "Your answer"; $("brief").focus();
     put($("question"), h`${d.question}`); $("question").hidden = false;
-  } else { status(`${d.error} You can also fill in the details yourself.`, true); openForm({}); }
+  } else if (d.error?.startsWith(DOWN)) status(DOWN, true);  // the form needs the planner too
+  else { status(`${d.error} You can also fill in the details yourself.`, true); openForm({}); }
 });
 
 function openForm(g, budget) {

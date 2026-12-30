@@ -186,6 +186,7 @@ def test_risks_are_specific_and_need_no_ai(client):
 def test_sales_goal_gets_a_plain_caveat(client):
     c, llm, _ = client
     assert "sales" in new_plan(c, objective="drive sales")["notes"][0]
+    assert "profit" in new_plan(c, objective="profit")["notes"][0]
     p = new_plan(c, objective="awareness")
     assert p["notes"] == []
     for intent in ("risks", "question"):

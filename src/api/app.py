@@ -25,8 +25,8 @@ from src.planning.risks import risks, tested
 
 WEB = Path("web")
 KEEP = 50  # plans held in memory; older ones are rebuilt from the database
-NO_SALES = "This plan aims for views. The data cannot show whether posts lead to sales or a return on spend."
-SALES = re.compile(r"\b(sales?|roi|revenue|conversions?|purchases|installs?|sign[- ]?ups?|leads)\b", re.I)
+NO_SALES = "This plan aims for views. The data cannot show whether posts lead to sales, profit or a return on spend."
+SALES = re.compile(r"\b(sales?|sell|profits?|profitable|earnings?|roi|revenue|conversions?|purchases|installs?|sign[- ]?ups?|leads)\b", re.I)
 LIMITS = ["Views and likes were recorded in Oct-Nov 2019, after the planning date.",
           "English-language YouTube only, mostly not India-specific; nothing generalises to Instagram.",
           "Only videos that still existed at crawl time are present (survivorship bias).",
