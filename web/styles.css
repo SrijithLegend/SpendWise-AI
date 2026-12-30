@@ -47,3 +47,4 @@ details summary{cursor:pointer;font-weight:600}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--bg);padding:10px;border-radius:8px}
 .foot{color:var(--muted);font-size:13px;padding-bottom:32px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden] { display: none !important; }

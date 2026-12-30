@@ -22,11 +22,11 @@ def robust_outlier(history, latest, z_limit, what):
         return "unknown", f"too little {what} history to judge", f"collect more {what} data"
     med = np.median(h)
     mad = np.median(np.abs(h - med))
-    if mad == 0:
+    if mad <= 1e-6 * max(1.0, abs(med)):  # zero up to float rounding
         return "review", f"{what} never varies (MAD 0), cannot judge spread", f"look at the raw {what} series"
     z = abs(latest - med) / mad
     if z > z_limit:
-        return "review", f"latest {what} is {z:.1f} MADs from usual, worth checking", f"check the {what} spike by hand"
+        return "review", f"latest {what} is far outside the usual range ({z:.1f} MADs)", f"check the {what} spike by hand"
     return "pass", f"latest {what} within usual range ({z:.1f} MADs)", "none"
 
 

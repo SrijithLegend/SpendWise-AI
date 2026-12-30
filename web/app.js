@@ -83,7 +83,7 @@ function renderAnswer(a, isError) {
   const box = $("answer");
   box.hidden = false; box.className = "answer" + (isError ? " error" : "");
   if (a.outcome === "forced") box.innerHTML = `<b>Why not ${esc(a.alias)}?</b> Forcing it in would push out ${esc(a.displaces.join(", ") || "nobody")}
-    and add ${esc(a.adds.join(", "))}, lowering the plan's preference score by ${n(-a.preference_change)}.
+    and add ${esc(a.adds.join(", "))}, lowering the plan's preference score by ${n(Math.round(-a.preference_change))}.
     The current plan scores higher. <button type="button" class="link" data-ask="Include ${esc(a.alias)}">Include it anyway</button>`;
   else if (a.outcome === "not_possible") box.innerHTML = `${esc(a.message)}${a.substitute ? ` Closest substitute: <b>${esc(a.substitute)}</b>.` : ""}`;
   else box.textContent = a.message || "";

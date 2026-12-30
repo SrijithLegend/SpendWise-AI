@@ -8,7 +8,7 @@ class FakeLLM:
     def __init__(self, out):
         self.out = out
 
-    def structured(self, system, user, schema):
+    def structured(self, system, user, schema, timeout=None):
         return schema(**self.out)
 
 
@@ -117,3 +117,15 @@ def test_five_digit_aliases_work_in_revisions():
     """The full dataset has more than 9,999 creators."""
     llm = FakeLLM(dict(intent="why_not", alias="C10492", budget_text=None, brief_change=None))
     assert parse_revision("why not C10492?", llm, ["C10492"]) == {"intent": "why_not", "alias": "C10492"}
+
+
+def test_client_timeout_is_llm_error(monkeypatch):
+    from src.llm import client as c
+    client, _ = fake_post(monkeypatch)
+
+    def slow(*a, timeout, **kw):
+        assert timeout == 10
+        raise c.requests.ReadTimeout()
+    monkeypatch.setattr(c.requests, "post", slow)
+    with pytest.raises(LLMError, match="too long"):
+        client.structured("s", "u", RevisionDraft, timeout=10)

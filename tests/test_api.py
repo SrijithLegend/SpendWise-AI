@@ -20,7 +20,7 @@ class FakeLLM:
     def __init__(self):
         self.revisions, self.fail = [], False
 
-    def structured(self, system, user, schema):
+    def structured(self, system, user, schema, timeout=None):
         if self.fail:
             raise LLMError("The AI service is busy.")
         if schema is BriefDraft:

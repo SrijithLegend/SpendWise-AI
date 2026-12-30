@@ -20,7 +20,7 @@ class Client:
     def __init__(self):
         load_dotenv()
 
-    def _call(self, system: str, user: str, **extra) -> str:
+    def _call(self, system: str, user: str, timeout: float = 30, **extra) -> str:
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             raise LLMError("The AI service is not configured (no API key on the server).")
@@ -28,8 +28,10 @@ class Client:
                 "generation_config": {"thinking_level": "low", "max_output_tokens": 8192}, **extra}
         for wait in (*WAITS, None):
             try:
-                r = requests.post(URL, json=body, timeout=60,
+                r = requests.post(URL, json=body, timeout=timeout,
                                   headers={"x-goog-api-key": api_key, "Api-Revision": "2026-05-20"})
+            except requests.Timeout as e:
+                raise LLMError("The AI service took too long to answer. Try again.") from e
             except requests.RequestException as e:
                 raise LLMError("Could not reach the AI service.") from e
             try:
@@ -58,9 +60,9 @@ class Client:
             raise LLMError("The AI service returned an empty answer.")
         return text
 
-    def structured(self, system: str, user: str, schema: type[BaseModel]) -> BaseModel:
-        text = self._call(system, user, response_format={"type": "text", "mime_type": "application/json",
-                                                         "schema": schema.model_json_schema()})
+    def structured(self, system: str, user: str, schema: type[BaseModel], timeout: float = 30) -> BaseModel:
+        text = self._call(system, user, timeout, response_format={"type": "text", "mime_type": "application/json",
+                                                                  "schema": schema.model_json_schema()})
         try:
             return schema.model_validate_json(text)
         except ValidationError as e:

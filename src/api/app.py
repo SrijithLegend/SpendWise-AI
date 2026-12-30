@@ -17,7 +17,7 @@ from src.llm.client import Client, LLMError
 from src.llm.parse import Brief, parse_brief, parse_revision
 from src.planning import optimise as O
 from src.planning.decide import build_table
-from src.planning.explain import explain
+from src.planning.explain import explain, indian
 
 WEB = Path("web")
 LIMITS = ["Views and likes were recorded in Oct-Nov 2019, after the planning date.",
@@ -80,13 +80,11 @@ def edited_brief(fields: dict) -> Brief:
 
 def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
     app = FastAPI(title="SpendWise AI", default_response_class=SafeJSON)
-    state = {"ctx": ctx, "llm": llm or Client(), "plans": {}}
+    state = {"ctx": ctx if ctx is not None else load_ctx(), "llm": llm or Client(), "plans": {}}
     db = sqlite3.connect(db_path, check_same_thread=False)
     db.execute("CREATE TABLE IF NOT EXISTS approvals (plan_id TEXT, version INTEGER, approved_at TEXT, plan_json TEXT)")
 
     def C():
-        if state["ctx"] is None:
-            state["ctx"] = load_ctx()
         return state["ctx"]
 
     def footer():
@@ -184,7 +182,7 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
             p["budget"] = r["budget_inr"]
             p["force"] = [a for a in p["force"] if p["table"].set_index("alias").price[a] <= p["budget"]]
             solve(p)
-            return render(p, f"Budget changed to Rs {p['budget']:,}; plan re-solved from scratch.")
+            return render(p, f"Budget changed to Rs {indian(p['budget'])}; plan re-solved from scratch.")
         if intent == "exclude":
             p["exclude"] = sorted(set(p["exclude"]) | {r["alias"]})
             p["force"] = [a for a in p["force"] if a != r["alias"]]

@@ -96,6 +96,8 @@ def test_price_simulated_rounding_and_minimum():
 def test_auditor_mad_zero_review_missing_unknown_exclusion_blocked():
     st, why, _ = auditor.robust_outlier([5, 5, 5, 5, 5], 5, 5, "views")
     assert st == "review" and "MAD 0" in why
+    st, why, _ = auditor.robust_outlier([0.1 + 0.2, 0.3, 0.1 + 0.2, 0.3, 0.3 - 1e-16], 9, 5, "views")
+    assert st == "review" and "MAD 0" in why  # float rounding is not a real spread
     assert auditor.robust_outlier([1, 2], 3, 5, "views")[0] == "unknown"
     tok = auditor.token_hashes("My vodka party haul")
     s, checks = auditor.check("C1", np.array([10., 12, 11, 13, 12]), [5.0], [5.1, 4.9, 5.0, 5.2, 4.8], 4, tok, ["vodka"], AUD)

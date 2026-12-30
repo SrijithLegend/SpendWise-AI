@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from src.llm.client import LLMError
 
+TIMEOUT = 10  # seconds; a slow AI service must not hold up a finished plan, so the template is used instead
 NUM = re.compile(r"(?<![A-Za-z0-9])\d[\d,]*(?:\.\d+)?")
 
 
@@ -22,7 +23,7 @@ def indian(n) -> str:
 
 def facts(r, trend_status: dict) -> dict:
     f = {"alias": r.alias, "expected_views": indian(r.point), "range_80pct": f"{indian(r.low)} to {indian(r.high)}",
-         "usual_level_views": indian(r.base), "simulated_price_inr": indian(r.price),
+         "expected_views_per_simulated_rupee": f"{r.point / r.price:.1f}", "usual_level_views": indian(r.base), "simulated_price_inr": indian(r.price),
          "audit": r.audit_status, "warnings": list(r.warnings),
          "topic_posts": {k[len("topic_support_"):]: int(getattr(r, k)) for k in r._fields if k.startswith("topic_support_")},
          "topic_trends": trend_status}
@@ -38,9 +39,9 @@ def allowed(f: dict) -> set[str]:
 
 
 def template(f: dict) -> str:
-    s = (f"{f['alias']}: expected {f['expected_views']} views (80% range {f['range_80pct']}) against a usual level of "
-         f"{f['usual_level_views']}, for a simulated Rs {f['simulated_price_inr']}.")
-    return s + (" Worth checking: " + "; ".join(f["warnings"]) + "." if f["warnings"] else "")
+    posts = ", ".join(f"{n} {k.replace('_', '/')}" for k, n in f["topic_posts"].items() if n)
+    return (f"About {f['expected_views_per_simulated_rupee']} expected views per simulated rupee"
+            + (f"; past posts on this campaign's topics: {posts}." if posts else "."))
 
 
 def valid(reason: str, f: dict, aliases: set[str]) -> bool:
@@ -72,7 +73,7 @@ def explain(t, selected, trend_status, llm) -> dict:
     if not rows or llm is None:
         return out
     try:
-        got = llm.structured(SYSTEM, str(list(rows.values())), Reasons)
+        got = llm.structured(SYSTEM, str(list(rows.values())), Reasons, timeout=TIMEOUT)
     except LLMError:
         return out
     for r in got.reasons:

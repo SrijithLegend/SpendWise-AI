@@ -8,7 +8,7 @@ class FakeLLM:
     def __init__(self, reasons=None, fail=False):
         self.reasons, self.fail = reasons, fail
 
-    def structured(self, system, user, schema):
+    def structured(self, system, user, schema, timeout=None):
         if self.fail:
             raise LLMError("down")
         assert "UC" not in user and "channel" not in user  # only aliases and facts reach the LLM
@@ -30,7 +30,7 @@ def test_explainer_rejects_invented_numbers():
         {"alias": "C001", "reason": "Expected 38,559 views for a simulated Rs 25,000, near the usual 44,140."},
         {"alias": "C002", "reason": "Should bring 2,00,000 views."}]))  # 200000 is not in C002's facts
     assert r["C001"][1] == "llm"
-    assert r["C002"][1] == "template" and "12,000" in r["C002"][0] and "Worth checking" in r["C002"][0]
+    assert r["C002"][1] == "template" and r["C002"][0] == "About 1.2 expected views per simulated rupee; past posts on this campaign's topics: 4 skincare."
 
 
 def test_explainer_rejects_unknown_alias_and_survives_llm_failure():
