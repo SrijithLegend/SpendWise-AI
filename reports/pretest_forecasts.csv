@@ -1,0 +1,7 @@
+forecast,date,n,observed,missing,views
+trained model,2018-11-01,14,13,1,3870246.0
+plain median,2018-11-01,16,14,2,5929521.0
+trained model,2018-12-01,25,22,3,8053812.0
+plain median,2018-12-01,29,25,4,8038122.0
+trained model,2019-01-01,22,20,2,6594301.0
+plain median,2019-01-01,18,16,2,8444579.0
