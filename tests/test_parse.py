@@ -66,3 +66,9 @@ def test_client_missing_credentials_is_llm_error():
         raise TypeError('"Could not resolve authentication method. Expected one of api_key, auth_token..."')
     with pytest.raises(LLMError, match="not configured"):
         Client()._call(no_creds)
+
+
+def test_five_digit_aliases_work_in_revisions():
+    """The full dataset has more than 9,999 creators."""
+    llm = FakeLLM(dict(intent="why_not", alias="C10492", budget_text=None, brief_change=None))
+    assert parse_revision("why not C10492?", llm, ["C10492"]) == {"intent": "why_not", "alias": "C10492"}

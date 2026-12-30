@@ -27,7 +27,7 @@ def file_md5(path):
 
 def code_rev():
     git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
-    return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else "")
+    return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain", "--", "src", "config", "evaluation", "requirements.txt") else "")
 
 
 def fit(train, **params):

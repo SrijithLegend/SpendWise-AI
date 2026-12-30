@@ -37,3 +37,9 @@ def test_explainer_rejects_unknown_alias_and_survives_llm_failure():
     r = explain(T, ["C001"], {}, FakeLLM([{"alias": "C001", "reason": "Better than C777."}]))
     assert r["C001"][1] == "template"
     assert all(src == "template" for _, src in explain(T, ["C001", "C002"], {}, FakeLLM(fail=True)).values())
+
+
+def test_reason_naming_an_unselected_long_alias_is_rejected():
+    from src.planning.explain import valid
+    assert valid("C012 fits the topic.", {"alias": "C012"}, {"C012"})
+    assert not valid("C012 is better than C10492.", {"alias": "C012"}, {"C012"})

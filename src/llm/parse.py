@@ -116,7 +116,7 @@ def parse_revision(text: str, llm, known_aliases) -> dict:
     d = llm.structured(REVISION_SYSTEM, text, RevisionDraft)
     out = {"intent": d.intent}
     if d.intent in ("why_not", "exclude", "include"):
-        m = re.fullmatch(r"[cC](\d{1,4})", (d.alias or "").strip())
+        m = re.fullmatch(r"[cC](\d+)", (d.alias or "").strip())
         alias = f"C{int(m.group(1)):03d}" if m else None
         if not alias or alias not in set(known_aliases) or not _verbatim(d.alias, text):
             return {"intent": "unclear", "message": "Which creator? Use an alias from the plan, like C012."}

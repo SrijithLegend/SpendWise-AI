@@ -44,7 +44,7 @@ def template(f: dict) -> str:
 
 
 def valid(reason: str, f: dict, aliases: set[str]) -> bool:
-    mentioned = set(re.findall(r"\bC\d{3}\b", reason))
+    mentioned = set(re.findall(r"\bC\d{3,}\b", reason))
     return bool(reason.strip()) and numbers(reason) <= allowed(f) and mentioned <= aliases
 
 

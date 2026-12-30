@@ -1,0 +1,59 @@
+{
+  "channels_kept": 11871,
+  "videos_kept": 2613902,
+  "date_range": [
+    "2016-01-01",
+    "2019-11-20"
+  ],
+  "duplicate_video_ids": 0,
+  "missing_pct": {
+    "channel_id": 0.0,
+    "display_id": 0.0,
+    "upload_date": 0.0,
+    "crawl_date": 0.0,
+    "duration": 0.0,
+    "view_count": 0.0,
+    "like_count": 3.874,
+    "title": 0.0,
+    "tags": 0.0
+  },
+  "creators_15plus_posts": 11554,
+  "topic_post_counts": {
+    "skincare": 86259,
+    "sunscreen": 3656,
+    "college_student": 46991,
+    "budget": 136705
+  },
+  "test_posts_with_prior_snapshot_pct": 97.71,
+  "feature_rows_by_split": {
+    "train": 1331350,
+    "test": 258435,
+    "tune": 200479,
+    "calibrate": 191231
+  },
+  "hand_check": {
+    "alias_row": "one sampled test row (id withheld)",
+    "hand": {
+      "hist_count": 1444,
+      "base": 152.0,
+      "spread_mad": 0.29408567713510037,
+      "days_since_last": 32,
+      "log_subs": 11.75049643870255
+    },
+    "pipeline": {
+      "hist_count": 1444.0,
+      "base": 152.0,
+      "spread_mad": 0.29408567713510037,
+      "days_since_last": 32.0,
+      "log_subs": 11.75049643870255
+    },
+    "match": true
+  },
+  "checks": {
+    "creators>=200": true,
+    "skincare>=300": true,
+    "snapshot>=80%": true,
+    "hand_row_match": true
+  },
+  "passed": true
+}

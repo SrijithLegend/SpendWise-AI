@@ -35,7 +35,8 @@ def check(alias, sub_deltas, recent_lv, past_lv, topic_support, tokens, exclusio
     st, why, nxt = robust_outlier(sub_deltas[:-1], sub_deltas[-1] if len(sub_deltas) else None,
                                   cfg["z_review"], "weekly subscriber change")
     checks.append({"check": "subscriber_jump", "status": st, "reason": why, "next_check": nxt})
-    worst = max(recent_lv, key=lambda x: abs(x - np.median(past_lv)), default=None) if len(past_lv) else None
+    med = np.median(past_lv) if len(past_lv) else None
+    worst = max(recent_lv, key=lambda x: abs(x - med), default=None) if len(past_lv) else None
     st, why, nxt = robust_outlier(past_lv, worst, cfg["z_review"], "views")
     checks.append({"check": "recent_views", "status": st, "reason": why, "next_check": nxt})
     if topic_support >= cfg["min_topic_posts"]:
