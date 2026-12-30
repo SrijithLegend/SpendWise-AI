@@ -211,6 +211,9 @@ python -m src.pipeline --start train   # or start from a later step
 This downloads 14.2 GB and needs about 20 GB of disk, 16 GB of memory and several hours. It stops at the first step that
 fails, including the [data check](reports/data_gate.json). What each file holds is in the [data guide](data/README.md).
 
+We checked this on 30 December 2026. A rebuild from a fresh clone, on the same computer and starting from the same downloaded
+files, produced identical data tables and range settings. The retrained model gave the same forecast for all 11,728 creators.
+
 <details>
 <summary><b>Repeat the evaluation</b></summary>
 
