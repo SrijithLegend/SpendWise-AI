@@ -6,6 +6,10 @@
 
 Built for EnCode 2027 (IIT Guwahati with Live2.ai), problem "Spend It Right"
 
+### [Open the app](http://localhost:8000)
+
+This link works on the computer running the app. Start it first: double-click `start.bat`, or follow the steps below.
+
 [Try it in 5 minutes](#try-it-in-5-minutes) &nbsp;|&nbsp; [How it works](#how-it-works) &nbsp;|&nbsp; [Does it work?](#does-it-work) &nbsp;|&nbsp; [Five-page report](reports/SpendWise_AI_Report.pdf)
 
 <img src="docs/images/plan.png" alt="A plan for a sunscreen campaign: pay 14 creators, expect about 14.9 lakh views, with the budget drawn as a bar cut into one piece per creator" width="820">
