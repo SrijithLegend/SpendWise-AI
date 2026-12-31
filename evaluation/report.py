@@ -77,7 +77,7 @@ def demo():
 
 
 CSS = f"""@page{{size:A4;margin:14mm 15mm 12mm}}*{{box-sizing:border-box}}
-body{{margin:0;font:10.6px/1.47 "Anek Latin","Segoe UI",Arial,sans-serif;color:{INK};-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+body{{margin:0;font:10.6px/1.47 Inter,"Segoe UI",Arial,sans-serif;color:{INK};-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 img{{display:block;width:100%;border:.7px solid {LINE};border-radius:4px}}.tight{{gap:6px;font-size:10.3px}}
 section{{break-after:page;height:270mm;display:flex;flex-direction:column;gap:7.5px;overflow:hidden}}section:last-child{{break-after:auto}}
 h1{{font-size:31px;line-height:1;margin:0;font-weight:700;font-stretch:88%}}h2{{font-size:19px;line-height:1.1;margin:0 0 2px;font-weight:600}}h3{{font-size:12.5px;margin:5px 0 0;font-weight:600}}
@@ -116,7 +116,7 @@ def html() -> str:
                 ("Steady creators", cv("volatility", "low <0.3")), ("In between", cv("volatility", "mid 0.3-0.7")), ("Volatile creators", cv("volatility", "high >0.7"))]]
     g = br.set_index("group")
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>SpendWise AI report</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=block"><style>{CSS}</style></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=block"><style>{CSS}</style></head><body>
 <section><h1>SpendWise AI</h1><p class="lead">A brand manager writes one sentence, such as "We need college students to notice our sunscreen. We have ₹10 lakh." SpendWise AI answers
 with a plan: which creators to pay, how much, how many views to expect, why, and what could go wrong. The manager can question it, change it and approve it.</p>
 <h2>1. The problem and the data</h2>
@@ -182,7 +182,7 @@ with a plan: which creators to pay, how much, how many views to expect, why, and
 <p>{f"The review rule did change this plan. Without it, the plan would have added {' and '.join(review['without_it_adds'])} and dropped {' and '.join(review['without_it_drops'])}." if review else "The review rule did not change this plan."}</p>
 <div class="two"><div><h3>"Why not {d['why']['alias']}?"</h3><p>The app puts that creator in and solves again. They would push out {', '.join(d['why']['displaces'])}, and expected views would change by {indian(d['why']['views_change']) if d['why']['views_change'] >= 0 else '−' + indian(-d['why']['views_change'])}.</p></div>
 <div><h3>"Cut it to 6 lakh"</h3><p>Solved again: {len(p6['selected'])} creators, ₹{indian(p6['spend'])}, {lakh(p6['expected_views_total'])} expected views. {len(set(p10['selected']) - set(p6['selected']))} creators leave and {len(gained) or 'none'} {'joins' if len(gained) == 1 else 'join'}.</p></div></div>
-<img src="../docs/images/cut.png" alt="The plan before and after the budget cut" style="width:80%;margin:4px auto 0">
+<img src="../docs/images/cut.png" alt="The plan before and after the budget cut" style="width:43%;margin:4px auto 0">
 <h3>Limits</h3><ul><li><b>Old data, one platform.</b> English-language YouTube in 2019, mostly not about India. Nothing here carries over to Instagram.</li>
 <li><b>Late view counts.</b> Views were recorded in late 2019, after the planning dates, which affects both history and results.</li><li><b>Survivors only.</b> Posts deleted before the data was collected are missing.</li>
 <li><b>Ordinary posts, not paid ones.</b> Paid posts may do better or worse. There is no evidence here about sales or return on spend.</li><li><b>Audience is unknown.</b> "Student life" means topics a creator posts about, not who watches.</li>

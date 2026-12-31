@@ -76,6 +76,15 @@ def r0(x):
     return None if x is None or x != x else int(round(float(x)))
 
 
+def odd_usual(expected, usual) -> list[str]:
+    """A forecast far from the usual level means the usual level itself may mislead, for example after one burst of hits."""
+    x = (expected + 1) / (usual + 1)
+    if x < 1 / 3 or x > 3:  # never true when the usual level is unknown (NaN)
+        size = f"only {max(1, round(100 * x))}% of" if x < 1 else f"{x:.1f} times"
+        return [f"the forecast is {size} their usual views, so their recent posts may not be typical"]
+    return []
+
+
 def edited_brief(fields: dict) -> Brief:
     b = Brief(**{k: v for k, v in fields.items() if k in Brief.model_fields and k != "question"})
     if not b.budget_inr or b.budget_inr <= 0:
@@ -110,8 +119,11 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
 
     def table_for(brief: Brief):
         c = C()
-        return build_table(c["snap"], c["meta"]["trend"], c["meta"]["as_of"], brief.topics, brief.exclusions,
-                           c["model"], c["q"])
+        t, reports = build_table(c["snap"], c["meta"]["trend"], c["meta"]["as_of"], brief.topics, brief.exclusions,
+                                 c["model"], c["q"])
+        # Shown to the manager only. It comes after the scores are fixed, so it never changes who is chosen.
+        t["warnings"] = [[*r.warnings, *odd_usual(r.point, r.base)] for r in t.itertuples()]
+        return t, reports
 
     def approved(pid):
         return [v for v, in db.execute("SELECT DISTINCT version FROM approvals WHERE plan_id = ? ORDER BY version", (pid,))]

@@ -45,37 +45,49 @@ function working(first) {
 }
 
 /* ---- the ribbon ---- */
-const slice = (p, x, scale, i, cls) => h`<button type="button" class="${cls}" data-row="${x.alias}" style="--i:${i};width:calc(${100 * x.price / scale}% + var(--s))"
-  aria-label="${x.alias}, ${rs(x.price)}, about ${short(x.expected_views)} views"><span>${x.alias}</span></button>`;
 const byPrice = p => [...p.purchases].sort((a, b) => b.price - a.price);
-const HINT = "Each piece is one creator, as wide as their simulated price. Select a piece to see why they are in.";
+const HINT = "Each piece is one creator, as wide as their simulated price. Select one to see why they are in.";
 
 function ribbon(p) {
   const c = p.comparison, before = c && previous?.version === c.from_version ? previous : null;
   const scale = Math.max(p.budget, before?.budget || 0), added = new Set(before ? c.added : []), gone = new Set(c?.removed);
-  const rest = (left, s) => left > 0 ? h`<div class="left" style="width:calc(${100 * left / s}% + var(--s))"></div>` : "";
+  const wide = v => `width:calc(${100 * v / scale}% - 2px)`, rest = left => left > 0 ? h`<div class="left" style="${wide(left)}"></div>` : "";
   put($("ribbon"), h`${before ? h`<div class="striplabel"><b>Before: version ${before.version}</b><span>${rs(before.spend)} of ${rs(before.budget)}</span></div>
-    <div class="strip before" aria-hidden="true">${byPrice(before).map(x => h`<div class="${gone.has(x.alias) ? "gone" : ""}" style="width:calc(${100 * x.price / scale}% + var(--s))"></div>`)}</div>` : ""}
-    <div class="striplabel"><b>${before ? `Now: version ${p.version}` : "Your budget, cut up"}</b><span>${rs(p.spend)} of ${rs(p.budget)}${p.unspent ? `, ${rs(p.unspent)} left over` : ", nothing left over"}</span></div>
-    <div class="strip fresh" role="group" aria-label="Creators bought, widest is most expensive">${byPrice(p).map((x, i) => slice(p, x, scale, i, added.has(x.alias) ? "new" : ""))}${rest(p.unspent, scale)}</div>
-    <p class="readout" id="readout">${HINT}</p>
-    ${before ? h`<ul class="swaps"><li><i class="i-new"></i>Added: ${list(c.added)}</li><li><i class="i-kept"></i>Kept: ${list(c.retained)}</li><li><i class="i-gone"></i>Removed: ${list(c.removed)}</li></ul>
-      <p>Expected views went from ${short(c.views_before)} to ${short(c.views_after)}, and spend from ${rs(c.spend_before)} to ${rs(c.spend_after)}.</p>` : ""}
-    ${p.undo_to ? h`<button type="button" class="plain" data-ask="Go back to version ${p.undo_to}">Go back to version ${p.undo_to}</button>` : ""}`);
+    <div class="strip before" aria-hidden="true">${byPrice(before).map(x => h`<div class="${gone.has(x.alias) ? "gone" : ""}" style="${wide(x.price)}"></div>`)}</div>` : ""}
+    <div class="striplabel"><b>${before ? `Now: version ${p.version}` : "Where the budget goes"}</b><span>${rs(p.spend)} of ${rs(p.budget)}${p.unspent ? `, ${rs(p.unspent)} left over` : ", nothing left over"}</span></div>
+    <div class="strip" role="group" aria-label="Creators bought, widest is most expensive">${byPrice(p).map(x => h`<button type="button" class="${added.has(x.alias) ? "new" : ""}" data-row="${x.alias}" style="${wide(x.price)}"
+      aria-label="${x.alias}, ${rs(x.price)}, about ${short(x.expected_views)} views"><span>${x.alias}</span></button>`)}${rest(p.unspent)}</div>
+    <p class="readout" id="readout">${HINT}</p>${c ? revised(p, c, before) : ""}`);
+}
+
+// step 8, laid out like the handbook's worked budget change
+function revised(p, c, before) {
+  const was = new Map((before?.purchases || []).map(x => [x.alias, x])), is = new Map(p.purchases.map(x => [x.alias, x]));
+  const all = [...new Map([...was, ...is]).values()].sort((a, b) => b.price - a.price), cell = x => h`<td class="num">${x ? rs(x.price) : "—"}</td>`;
+  return h`<div class="call revised" id="s8"><b>8 · Revised allocation</b>
+    <p>Spend went from ${rs(c.spend_before)} to ${rs(c.spend_after)}, and expected views from ${short(c.views_before)} to ${short(c.views_after)}.</p>
+    <ul class="swaps"><li><i class="i-new"></i>Added: ${list(c.added)}</li><li><i class="i-kept"></i>Kept: ${list(c.retained)}</li><li><i class="i-gone"></i>Removed: ${list(c.removed)}</li></ul>
+    ${before ? h`<details><summary>Compare creator by creator</summary><table><thead><tr><th>Creator</th><th class="num">Version ${before.version}</th><th class="num">Version ${p.version}</th></tr></thead>
+      <tbody>${all.map(x => h`<tr><th scope="row">${x.alias}</th>${cell(was.get(x.alias))}${cell(is.get(x.alias))}</tr>`)}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td class="num">${rs(c.spend_before)}</td><td class="num">${rs(c.spend_after)}</td></tr></tfoot></table></details>` : ""}
+    ${p.undo_to ? h`<button type="button" class="plain" data-ask="Go back to version ${p.undo_to}">Go back to version ${p.undo_to}</button>` : ""}</div>`;
+}
+
+function steps(p) {
+  const S = [["Brief", "s1"], ["Recommended plan", "s2"], ["Outcomes and uncertainty", "s3"], ["Reasons", "s4"], ["Risks and limits", "s5"], ["Alternatives", "s6"],
+    ["Change it", "desk"], ["Revised allocation", p.comparison && "s8"], ["Review and approve", "approveBox"]];
+  put($("steps"), h`${S.map(([name, to], i) => h`<li>${to ? h`<a href="#${to}" class="${i % 8 ? "" : "mark"}"><b>${i + 1}</b>${name}</a>` : h`<span><b>${i + 1}</b>${name}</span>`}</li>`)}`);
 }
 
 /* ---- the plan ---- */
 function goal(p) {
   const g = p.interpreted, guess = new Set(g.inferred_fields || []);
-  const bit = (v, f) => h`<b class="${guess.has(f) ? "guess" : ""}">${v}</b>`;
-  const parts = [h`${bit(cap(g.product || "Campaign"), "product")}`];
-  if (g.audience) parts.push(h` for ${bit(g.audience, "audience")}`);
-  if (g.objective) parts.push(h`, aiming for ${bit(g.objective, "objective")}`);
-  parts.push(h`, with ${bit(rs(p.budget), "budget")}`);
-  if (g.timing) parts.push(h`, timing ${bit(g.timing, "timing")}`);
-  if (g.exclusions?.length) parts.push(h`, avoiding ${bit(g.exclusions.join(", "), "exclusions")}`);
-  put($("goal"), h`${parts}. Creators who post about ${bit(list(g.topics.map(t => TOPICS[t] || t)), "topics")}.${guess.size ? " Dotted words are my assumptions." : ""}
-    <button type="button" class="plain" id="editBtn">Correct this</button>`);
+  const line = (name, v, f) => v ? h`<tr><th scope="row">${name}</th><td><span class="${guess.has(f) ? "guess" : ""}">${v}</span>${guess.has(f) ? h` <small>(assumed)</small>` : ""}</td></tr>` : "";
+  put($("goal"), h`${line("Product", cap(g.product), "product")}${line("Audience", cap(g.audience), "audience")}${line("Objective", cap(g.objective), "objective")}
+    ${line("Budget", rs(p.budget), "budget")}${line("Timing", cap(g.timing), "timing")}${line("Avoid", g.exclusions?.join(", "), "exclusions")}
+    ${line("Creators post about", cap(list(g.topics.map(t => TOPICS[t] || t))), "topics")}
+    <tr><th scope="row">Planning date</th><td>${day(p.footer.planning_date)}. ${p.footer.platform.includes("demo") ? "Every creator is invented." : "Past YouTube data only, not live and not Instagram."}</td></tr>
+    <tr><th scope="row">Prices</th><td>Simulated, at ₹0.50 per subscriber</td></tr>`);
 }
 
 function niceStep(max) {
@@ -83,16 +95,21 @@ function niceStep(max) {
   return [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw);
 }
 
-function row(p, x, max) {
-  const at = v => `${Math.min(100, 100 * v / max)}%`, ev = p.evidence;
-  const intel = ev.intel.find(r => r.alias === x.alias), audit = ev.auditor.find(r => r.alias === x.alias), rel = intel?.evidence.relative_to_usual;
-  return h`<details class="row" id="row-${x.alias}" data-row="${x.alias}"><summary>
-    <span class="who"><b>${x.alias}</b><span>${rs(x.price)}</span></span>
-    <span class="plot" aria-hidden="true"><i class="rng" style="left:${at(x.low)};width:calc(${at(x.high)} - ${at(x.low)})"></i><i class="use" style="left:${at(x.usual_level)}"></i><i class="pt" style="left:${at(x.expected_views)}"></i></span>
-    <span class="nums"><b>${short(x.expected_views)}</b><span>${short(x.low)} to ${short(x.high)}</span><span class="sr"> expected views, 80% range. Usual post: ${full(x.usual_level)}.</span></span>
-    <span class="why" data-why="${x.alias}">${x.reason}</span>
-    ${x.warnings.map(w => h`<span class="flag"><span><b>Worth checking:</b> ${w}</span></span>`)}
-  </summary><div class="more">
+function buy(p) {
+  const top = Math.max(...p.purchases.map(x => Math.max(x.high, x.usual_level || 0)), 1), step = niceStep(top), max = top * 1.02;
+  const at = v => `${Math.min(100, 100 * v / max)}%`;
+  put($("buy"), h`<thead><tr><th scope="col">Creator</th><th scope="col" class="num">Simulated price</th><th scope="col" class="num">Expected views</th><th scope="col" class="num">80% range (views)</th><th scope="col" class="num">Usual post (views)</th>
+      <th class="plotcell" aria-hidden="true"><div class="axis">${Array.from({length: Math.floor(max / step) + 1}, (_, i) => i * step).filter((v, i, a) => v / max < .9 && (a.length < 4 || i % 2 === 0)).map(v => h`<span style="left:${at(v)}">${v ? short(v) : "0"}</span>`)}</div></th></tr></thead>
+    <tbody>${byPrice(p).map(x => h`<tr data-row="${x.alias}"><th scope="row"><button type="button">${x.alias}</button></th><td class="num">${rs(x.price)}</td><td class="num"><b>${short(x.expected_views)}</b></td><td class="num">${short(x.low)} to ${short(x.high)}</td><td class="num">${short(x.usual_level)}</td>
+      <td class="plotcell" aria-hidden="true"><span class="plot"><i class="rng" style="left:${at(x.low)};width:calc(${at(x.high)} - ${at(x.low)})"></i><i class="use" style="left:${at(x.usual_level)}"></i><i class="pt" style="left:${at(x.expected_views)}"></i></span></td></tr>`)}</tbody>
+    <tfoot><tr><th scope="row">Total</th><td class="num">${rs(p.spend)}</td><td class="num">${short(p.expected_views_total)}</td><td colspan="3">Views added up post by post, not unique reach</td></tr></tfoot>`);
+  put($("reasons"), h`${byPrice(p).map(x => reason(p, x))}`);
+}
+
+function reason(p, x) {
+  const ev = p.evidence, audit = ev.auditor.find(r => r.alias === x.alias), rel = ev.intel.find(r => r.alias === x.alias)?.evidence.relative_to_usual;
+  return h`<details class="row" id="row-${x.alias}" data-row="${x.alias}"><summary><b>${x.alias}</b><span class="why" data-why="${x.alias}">${x.reason}</span>
+    ${x.warnings.map(w => h`<span class="flag"><b>Worth checking:</b> ${w}</span>`)}</summary><div class="more">
     <dl><div><dt>Expected views</dt><dd>${full(x.expected_views)}</dd></div><div><dt>80% range</dt><dd>${full(x.low)} to ${full(x.high)}</dd></div>
       <div><dt>Their usual post</dt><dd>${full(x.usual_level)} views</dd></div>${rel ? h`<div><dt>Compared with usual</dt><dd>${rel.toFixed(2)} times</dd></div>` : ""}
       <div><dt>Past posts used</dt><dd>${full(x.past_posts)}, all from before ${day(p.footer.planning_date)}</dd></div><div><dt>Simulated price</dt><dd>${rs(x.price)}</dd></div></dl>
@@ -100,27 +117,21 @@ function row(p, x, max) {
     <button type="button" class="plain" data-ask="Remove ${x.alias}">Remove ${x.alias} from the plan</button></div></details>`;
 }
 
-function buy(p) {
-  const top = Math.max(...p.purchases.map(x => Math.max(x.high, x.usual_level || 0)), 1), step = niceStep(top), max = top * 1.02;
-  put($("axis"), h`<div>${Array.from({length: Math.floor(max / step) + 1}, (_, i) => i * step).filter(v => v / max < .94).map(v => h`<span style="left:${100 * v / max}%">${v ? short(v) : "0 views"}</span>`)}</div>`);
-  put($("buy"), h`${byPrice(p).map(x => row(p, x, max))}`);
-}
-
 function alternative(p) {
   const a = p.best_alternative, w = p.alternative_tradeoff;
-  put($("alt"), h`<h2 id="altH">Closest creator left out</h2>${!a ? h`<p class="alt">Nobody else suitable fits this budget.</p>` : h`<div class="alt">
-    <p><b>${a.alias}</b> costs ${rs(a.price)} and is expected to bring ${short(a.expected_views)} views, between ${short(a.low)} and ${short(a.high)}.</p>
-    ${w?.outcome === "forced" ? h`<p>Paying them would push out ${list(w.displaces)}${w.adds.length > 1 ? `, bring in ${list(w.adds.filter(x => x !== a.alias))}` : ""} and ${views(w.views_change)}.</p>` : ""}
-    <button type="button" class="plain" data-ask="Include ${a.alias}">Swap ${a.alias} in anyway</button></div>`}`);
+  put($("alt"), !a ? h`<p>Nobody else suitable fits this budget.</p>` : h`<p>The best creator left out is <b>${a.alias}</b>.</p>
+    <table class="facts"><tbody><tr><th scope="row">Simulated price</th><td>${rs(a.price)}</td></tr><tr><th scope="row">Expected views</th><td>${short(a.expected_views)}, between ${short(a.low)} and ${short(a.high)}</td></tr>
+    ${w?.outcome === "forced" ? h`<tr><th scope="row">If you paid them</th><td>It would push out ${list(w.displaces)}${w.adds.length > 1 ? `, bring in ${list(w.adds.filter(x => x !== a.alias))}` : ""} and ${views(w.views_change)}.</td></tr>` : ""}</tbody></table>
+    <button type="button" class="plain" data-ask="Include ${a.alias}">Swap ${a.alias} in anyway</button>`);
 }
 const views = d => Math.round(d) === 0 ? "leave expected views the same" : `${d < 0 ? "lower" : "raise"} expected views by ${short(Math.abs(d))}`;
 
 function wrong(p) {
   const e = p.tested, top = e && Math.max(...e.replay.rows.flatMap(r => [r.ours_views, r.most_followed_views]));
   const bar = (cls, v, missing, n) => h`<div class="bar ${cls}"><i style="width:${62 * v / top}%"></i>${missing === n ? `none of the ${n} posted` : short(v)}</div>`;
-  put($("wrong"), h`<h2 id="wrongH">What could make this wrong</h2>
-    <ul class="risks">${p.risks.map(r => h`<li><h3>${r.title}</h3><p>${r.detail}</p><p class="do">${r.check}</p></li>`)}</ul>
-    ${e ? h`<div class="tested"><h3>How the method did when tested on the past</h3>
+  put($("wrong"), h`<table class="stack"><thead><tr><th scope="col">What could go wrong</th><th scope="col">Why</th><th scope="col">What to do</th></tr></thead>
+    <tbody>${p.risks.map(r => h`<tr><th scope="row">${r.title}</th><td>${r.detail}</td><td>${r.check}</td></tr>`)}</tbody></table>
+    ${e ? h`<div class="call navy"><b>Tested on the past</b>
       <p>Same budget, same simulated prices, four planning dates in 2019. Real views collected by the first post each creator made in the next 30 days:</p>
       <p class="key"><span><i class="k-us"></i>this method</span><span><i class="k-them"></i>paying the most-followed creators</span></p>
       <div class="replay">${e.replay.rows.map(r => h`<span>${new Date(r.date + "T00:00").toLocaleDateString("en-IN", {day: "numeric", month: "short"})}</span>
@@ -136,7 +147,7 @@ function change(p) {
   const RULE = {"review penalty": "Creators with something worth checking lose 10% preference", "trend tie-break": "A rising topic settles near-ties",
     "audit block": "Creators matching what you want to avoid are never bought"};
   items.push(...p.rule_log.map(r => h`<li><b>${RULE[r.rule] || r.rule}.</b> Without that rule the plan would add ${few(r.without_it_adds)} and drop ${few(r.without_it_drops)}.</li>`));
-  put($("change"), h`<h2 id="changeH">What would change this plan</h2><ul>${items}</ul>`);
+  put($("change"), h`<h3>What would change this plan</h3><ul>${items}</ul>`);
 }
 
 function method(p) {
@@ -169,12 +180,12 @@ function render(p) {
   document.body.dataset.view = "plan";
   $("start").hidden = $("goalForm").hidden = true; $("plan").hidden = false;
   history.replaceState(null, "", "#" + p.plan_id);
-  $("asof").textContent = `Planning as of ${day(p.footer.planning_date)}, ${p.footer.platform.includes("demo") ? "with invented creators" : "on English-language YouTube"}`;
+  $("asof").textContent = `Creator spending plan, version ${p.version}`;
   goal(p);
   $("headline").textContent = `Pay ${p.purchases.length} creator${p.purchases.length === 1 ? "" : "s"}. Expect about ${short(p.expected_views_total)} views.`;
-  $("subline").textContent = "Creators are shown by code, never by name. Prices are simulated. Views add up post by post, so one person can be counted more than once.";
-  put($("notes"), h`${p.notes.map(n => h`<p>${n}</p>`)}`);
-  ribbon(p); buy(p); alternative(p); wrong(p); change(p); method(p); asks(p); approval(p, p.approved?.includes(p.version));
+  $("subline").textContent = `It spends ${rs(p.spend)} of ${rs(p.budget)}${p.unspent ? ` and leaves ${rs(p.unspent)}` : ""}. Chosen from ${full(p.considered)} suitable creators, who are shown by code, never by name.`;
+  put($("notes"), h`${p.notes.map(n => h`<div class="call warn"><b>Please note</b><p>${n}</p></div>`)}`);
+  steps(p); ribbon(p); buy(p); alternative(p); wrong(p); change(p); method(p); asks(p); approval(p, p.approved?.includes(p.version));
   put($("foot"), h`Data: ${p.footer.data_source}. Platform: ${p.footer.platform}. Planning date: ${day(p.footer.planning_date)}. ${p.footer.prices.replace(" x ", " × ")}`);
   if (!p.approved?.includes(p.version)) reword(p);
 }
@@ -197,7 +208,7 @@ async function reword(p) {
 function answer(a) {
   if (a.outcome === "forced") return h`<p>${a.alias} fits, but the plan would be weaker. It would push out ${list(a.displaces)}${a.adds.length > 1 ? ` and bring in ${list(a.adds.filter(x => x !== a.alias))}` : ""}, and ${views(a.views_change)}.</p>
     <button type="button" class="plain" data-ask="Include ${a.alias}">Include ${a.alias} anyway</button>`;
-  if (a.outcome === "risks") return h`<p>${plan.risks[0]?.title}: ${plan.risks[0]?.detail}</p>${plan.tested ? h`<p>When tested on later posts, ${plan.tested.coverage_pct}% of results landed inside the 80% range.</p>` : ""}<a href="#wrong">See every risk and the test results</a>`;
+  if (a.outcome === "risks") return h`<p>${plan.risks[0]?.title}: ${plan.risks[0]?.detail}</p>${plan.tested ? h`<p>When tested on later posts, ${plan.tested.coverage_pct}% of results landed inside the 80% range.</p>` : ""}<a href="#s5">See every risk and the test results</a>`;
   return h`<p>${a.message}</p>${a.substitute ? h`<p>Closest suitable choice: ${a.substitute}.</p><button type="button" class="plain" data-ask="Why not ${a.substitute}?">Why not ${a.substitute}?</button>` : ""}`;
 }
 
@@ -211,8 +222,8 @@ async function ask(msg) {
   try {
     const d = await call(`/plans/${plan.plan_id}/revise`, {message: msg, version: plan.version});
     if (d.status === "ok") {
-      render(d); finish(h`<p>${d.notice}</p><a href="#main">See what changed</a>`);
-      scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+      render(d); finish(h`<p>${d.notice}</p><a href="#s8">See what changed</a>`);
+      if (d.comparison && innerWidth > 1080) $("s2").scrollIntoView();
     } else if (d.status === "approved") { markApproved(d); finish(h`<p>Version ${d.version} is approved and saved.</p>`); }
     else if (d.status === "answer") finish(answer(d.answer));
     else finish(h`<p>${d.error}</p>`, true);
@@ -253,7 +264,7 @@ function openForm(g, budget) {
   $("g_product").value = g.product || ""; $("g_audience").value = g.audience || ""; $("g_objective").value = g.objective || "";
   $("g_budget").value = budget || ""; $("g_excl").value = (g.exclusions || []).join(", ");
   put($("g_topics"), h`${Object.entries(TOPICS).map(([k, v]) => h`<label><input type="checkbox" value="${k}" ${g.topics?.includes(k) ? "checked" : ""}>${cap(v)}</label>`)}`);
-  $("goalForm").hidden = false; $("goalForm").scrollIntoView({block: "nearest"}); $("g_product").focus({preventScroll: true});
+  $("goalForm").hidden = false; $("goalForm").scrollIntoView({block: "center"}); $("g_product").focus({preventScroll: true});
 }
 $("manualBtn").addEventListener("click", () => openForm({}));
 $("goalCancel").addEventListener("click", () => { $("goalForm").hidden = true; });
@@ -274,7 +285,7 @@ $("approveBtn").addEventListener("click", async () => {
   catch (e) { $("approveBtn").disabled = false; $("approveText").textContent = e.message; }
 });
 document.addEventListener("click", e => {
-  const t = e.target.closest("button"); if (!t) return;
+  const cell = e.target.closest("tr[data-row]"), t = cell || e.target.closest("button"); if (!t) return;
   if (t.dataset.ask) { ask(t.dataset.ask); if (!t.closest(".desk")) $("desk").scrollIntoView({block: "nearest"}); }
   if (t.dataset.example) { $("brief").value = t.dataset.example; $("brief").focus(); }
   if (t.id === "editBtn") openForm(plan.interpreted, plan.budget);

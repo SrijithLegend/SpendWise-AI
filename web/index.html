@@ -5,25 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpendWise AI</title>
 <meta name="description" content="Describe a campaign and a budget. See which creators to pay, what to expect and what could go wrong.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230F7C78' d='M0 8h19l-6 16H0z'/%3E%3Cpath fill='%2314284B' d='M23 8h9v16H17z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230F7C7C' d='M0 8h19l-6 16H0z'/%3E%3Cpath fill='%2314284B' d='M23 8h9v16H17z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap">
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body data-view="start">
-<a class="skip" href="#main">Skip to the plan</a>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="/"><svg viewBox="0 0 32 16" aria-hidden="true"><path class="b1" d="M0 0h19l-6 16H0z"/><path class="b2" d="M23 0h9v16H17z"/></svg>SpendWise AI</a>
-  <p id="asof">Planning as of 1 June 2019, on English-language YouTube</p>
+  <a class="brand" href="/">SpendWise AI</a><span id="asof"></span>
   <a class="again" href="/">Start a new plan</a>
 </header>
 
 <main id="main">
   <section id="start">
-    <h1>You have a budget and a product. Who should you pay?</h1>
+    <p class="eyebrow">EnCode 2027 · Live2.ai problem statement: Spend It Right</p>
+    <h1>SpendWise AI</h1>
+    <p class="sub">Which creators should you pay, and why?</p>
     <form id="briefForm">
       <label for="brief">Describe the campaign in your own words, with the total budget.</label>
-      <textarea id="brief" rows="3" maxlength="2000" placeholder="We need college students to notice our sunscreen. We have ₹10 lakh."></textarea>
+      <textarea id="brief" rows="2" maxlength="2000" placeholder="We are launching sunscreen for college students. We have ₹10 lakh."></textarea>
       <p id="question" class="question" role="alert" hidden></p>
       <div class="actions">
         <button type="submit" id="planBtn" class="primary">Plan my budget</button>
@@ -34,7 +35,6 @@
       <button type="button" data-example="We're launching sunscreen for college students. We have ₹10 lakh.">Sunscreen for students, ₹10 lakh</button>
       <button type="button" data-example="Affordable skincare range for people with acne. Budget is 6L. Avoid alcohol content.">Budget skincare, ₹6 lakh, no alcohol</button>
     </div>
-    <div class="uncut" aria-hidden="true"><i></i></div>
   </section>
 
   <div id="status" class="status" role="status" aria-live="polite" hidden></div>
@@ -50,31 +50,34 @@
     <div class="actions"><button type="submit" class="primary">Plan with these details</button><button type="button" class="plain" id="goalCancel">Cancel</button></div>
   </form>
 
-  <div id="plan" hidden>
-    <section class="lead" aria-labelledby="headline">
-      <p id="goal" class="goal"></p>
-      <h1 id="headline" tabindex="-1"></h1>
-      <p id="subline" class="subline"></p>
-      <div id="notes"></div>
-      <div id="ribbon"></div>
-    </section>
+  <p class="colophon">Built on past YouTube data, up to 1 June 2019. It is not live and does not cover Instagram.<br>Creators are shown by code, never by name. Prices are simulated.</p>
 
+  <div id="plan" hidden>
+    <nav class="journey" aria-label="Steps of the plan"><ol id="steps"></ol></nav>
     <div class="cols">
       <div class="main">
-        <section aria-labelledby="buyH">
-          <div class="sechead"><h2 id="buyH">Who gets paid</h2>
-            <p class="key"><span><i class="k-dot"></i>expected views</span><span><i class="k-range"></i>80% range</span><span><i class="k-usual"></i>their usual post</span></p></div>
-          <div id="axis" class="axis" aria-hidden="true"></div>
-          <div id="buy"></div>
-        </section>
-        <section id="alt" aria-labelledby="altH"></section>
-        <section id="wrong" aria-labelledby="wrongH" tabindex="-1"></section>
-        <section id="change" aria-labelledby="changeH"></section>
+        <section id="s1" aria-labelledby="s1h"><h2 id="s1h"><i>1</i>Brief</h2>
+          <div id="notes"></div><table class="facts"><tbody id="goal"></tbody></table>
+          <button type="button" class="plain" id="editBtn">Correct the brief</button></section>
+
+        <section id="s2" aria-labelledby="s2h"><h2 id="s2h"><i>2</i>Recommended plan</h2>
+          <div class="box"><h1 id="headline" tabindex="-1"></h1><p id="subline"></p></div>
+          <div id="ribbon"></div></section>
+
+        <section id="s3" aria-labelledby="s3h"><h2 id="s3h"><i>3</i>Outcomes and uncertainty</h2>
+          <p class="key"><span><i class="k-dot"></i>expected views</span><span><i class="k-range"></i>80% range</span><span><i class="k-usual"></i>their usual post</span></p>
+          <div class="scroll" tabindex="0" role="region" aria-labelledby="s3h"><table class="grid" id="buy"></table></div></section>
+
+        <section id="s4" aria-labelledby="s4h"><h2 id="s4h"><i>4</i>Reasons</h2>
+          <p>Open a creator to see the dated evidence behind the choice.</p><div id="reasons"></div></section>
+
+        <section id="s5" aria-labelledby="s5h" tabindex="-1"><h2 id="s5h"><i>5</i>Risks and limits</h2><div id="wrong"></div></section>
+        <section id="s6" aria-labelledby="s6h"><h2 id="s6h"><i>6</i>Alternatives and trade-offs</h2><div id="alt"></div><div id="change"></div></section>
         <details id="method" class="method"><summary>How this plan was worked out</summary><div id="methodBody"></div></details>
       </div>
 
-      <aside class="desk" id="desk" aria-label="Challenge or approve the plan">
-        <h2>Challenge this plan</h2>
+      <aside class="desk" id="desk" aria-label="Change or approve the plan">
+        <h2 id="s7"><i>7</i>Challenge or change it</h2>
         <div id="thread" class="thread" role="log" aria-live="polite"></div>
         <form id="reviseForm">
           <label for="revise" class="sr">Ask a question or request a change</label>
@@ -82,14 +85,14 @@
           <button type="submit" id="reviseBtn" class="primary">Send</button>
         </form>
         <div id="asks" class="asks"></div>
-        <div class="approve" id="approveBox"><p id="approveText"></p><button type="button" id="approveBtn" class="primary"></button></div>
+        <div class="approve" id="approveBox"><h2 id="s9"><i>9</i>Review and approve</h2><p id="approveText"></p><button type="button" id="approveBtn" class="primary"></button></div>
       </aside>
     </div>
-    <a class="jump" href="#desk">Challenge or approve</a>
+    <a class="jump" href="#desk">Change or approve</a>
   </div>
 </main>
 
-<footer id="foot">Data: YouNiverse (Ribeiro and West), CC BY 4.0. All prices are simulated.</footer>
+<footer><span id="foot"></span><span>EnCode 2027 · Spend It Right</span></footer>
 <script src="/static/app.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ Built for EnCode 2027 (IIT Guwahati with Live2.ai), problem "Spend It Right"
 
 [Try it in 5 minutes](#try-it-in-5-minutes) &nbsp;|&nbsp; [How it works](#how-it-works) &nbsp;|&nbsp; [Does it work?](#does-it-work) &nbsp;|&nbsp; [Five-page report](reports/SpendWise_AI_Report.pdf)
 
-<img src="docs/images/plan.png" alt="A plan for a sunscreen campaign: pay 14 creators, expect about 14.9 lakh views, with the budget drawn as a ribbon cut into one piece per creator" width="820">
+<img src="docs/images/plan.png" alt="A plan for a sunscreen campaign: pay 14 creators, expect about 14.9 lakh views, with the budget drawn as a bar cut into one piece per creator" width="820">
 
 </div>
 
@@ -29,7 +29,7 @@ SpendWise AI answers with a spending plan. The manager can then argue with it be
 | **Approve** | Records exactly the version you are looking at |
 
 <div align="center">
-<img src="docs/images/cut.png" alt="The plan after cutting the budget to 6 lakh, with the old budget ribbon above the new one" width="720">
+<img src="docs/images/cut.png" alt="The plan after cutting the budget to 6 lakh, with the old budget bar above the new one" width="720">
 </div>
 
 **Three things to know first**

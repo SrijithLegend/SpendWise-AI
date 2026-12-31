@@ -226,3 +226,9 @@ def test_demo_mode_works_on_a_fresh_clone_and_says_it_is_invented(tmp_path):
     assert "invented" in p["notes"][0] and p["tested"] is None and len(p["purchases"]) > 3
     p6 = say(c, p, "cut it to 6 lakh").json()
     assert p6["version"] == 2 and p6["spend"] <= 600000
+
+
+def test_a_forecast_far_from_usual_views_is_flagged():
+    from src.api.app import odd_usual
+    assert odd_usual(84325, 959953) and odd_usual(4000, 1000)
+    assert odd_usual(900, 1000) == [] and odd_usual(float("nan"), 1000) == []

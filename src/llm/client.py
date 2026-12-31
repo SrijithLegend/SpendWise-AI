@@ -53,7 +53,10 @@ class Client:
             except requests.Timeout as e:
                 raise LLMError("The AI service took too long to answer. Try again.") from e
             except requests.RequestException as e:
-                raise LLMError("Could not reach the AI service.") from e
+                if wait is None:
+                    raise LLMError("Could not reach the AI service.") from e
+                time.sleep(wait)
+                continue
             if r.status_code < 500 or wait is None:
                 break
             time.sleep(wait)

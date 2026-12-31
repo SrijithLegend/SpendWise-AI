@@ -57,7 +57,7 @@ def risks(s: pd.DataFrame, evidence: dict | None) -> list[dict]:
         tail = f" Ranges for creators with 5 to 19 past posts held only {evidence['coverage_thin_pct']}% of the time." if evidence else ""
         out.append({"title": "Short track record", "detail": f"{', '.join(thin)} had fewer than {THIN} past posts.{tail}",
                     "check": "Treat these ranges as too narrow."})
-    flagged = s[s.audit_status.isin(["review", "unknown"])].alias.tolist()
+    flagged = s[s.audit_status.isin(["review", "unknown"]) | s.warnings.map(len).gt(0)].alias.tolist()
     if flagged:
         out.append({"title": "Something is worth checking",
                     "detail": f"{', '.join(flagged)}: a number looks unusual or is missing. That can have an ordinary cause.",

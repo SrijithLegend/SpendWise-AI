@@ -175,3 +175,25 @@ def test_currency_conflict_asks_then_accepts_the_answer():
     b = parse_brief("Sunscreen launch, Rs 10 lakh or $12,000\n6L", L())
     assert b.budget_inr == 600000 and b.question is None and "objective" in b.inferred_fields
     assert parse_brief("Sunscreen launch\nfor people aged 18", L()).budget_inr is None
+
+
+def test_client_tries_again_when_the_connection_drops(monkeypatch):
+    import requests
+    from src.llm import client as c
+    client, _ = fake_post(monkeypatch)
+    calls = []
+
+    def drops(times):
+        def post(url, json, headers, timeout):
+            calls.append(1)
+            if len(calls) <= times:
+                raise requests.ConnectionError("dropped")
+            return type("R", (), {"status_code": 200, "ok": True, "headers": {}, "json": lambda self: reply("ok")[1]})()
+        return post
+    monkeypatch.setattr(c.requests, "post", drops(1))
+    assert client.text("s", "u") == "ok" and len(calls) == 2
+    calls.clear()
+    monkeypatch.setattr(c.requests, "post", drops(9))
+    with pytest.raises(LLMError, match="Could not reach"):
+        client.text("s", "u")
+    assert len(calls) == 3

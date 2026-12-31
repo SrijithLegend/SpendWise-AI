@@ -44,7 +44,8 @@ new one covers 78% to 81% across the same groups on Test. The cost is lower cove
   shifts a score by 1.5%, enough only to break near-ties. That is deliberate: on 108 cases before the Test period, assuming
   a trend continues was a worse forecast than assuming no change ([check](../reports/breakdown.md)).
 - **Campaign Auditor** flags unusual subscriber jumps, unusual views, weak topic fit and excluded words. "Review" cuts the
-  score by 10% and shows a warning. An excluded word rules the creator out, whatever the forecast.
+  score by 10% and shows a warning. If a forecast is less than a third
+  or more than three times a creator's usual views, the page says so, without changing the score. An excluded word rules the creator out, whatever the forecast.
 
 When a review, trend or block changes the purchase, the plan says so.
 
@@ -106,12 +107,12 @@ All calls go through [`src/llm/client.py`](../src/llm/client.py), so changing pr
 
 ## The page
 
-Plain HTML, CSS and JavaScript, with no build step. The idea is one budget, cut up: a ribbon as long as the budget, with one
-piece per creator, as wide as their price. When the budget changes, the old ribbon stays above the new one on the same
-scale. Yellow is used for one thing only: something worth checking. Agent names stay inside the evidence details.
+Plain HTML, CSS and JavaScript, with no build step. It follows the project handbook: a navy cover to
+start, then a white page whose numbered sections are the handbook's nine steps, from brief to approval. A bar as long as the
+budget is cut into one piece per creator, as wide as their price. When the budget changes, the old bar stays above the new
+one on the same scale. Amber is used only for things worth checking. Agent names stay inside the evidence details.
 
-The page works by keyboard and on a phone, follows the system's light or dark setting, and respects reduced motion. Its
-font, Anek Latin, loads from Google Fonts; without it, the system font is used.
+The page works by keyboard and on a phone, and respects reduced motion. Its font, Inter, loads from Google Fonts; without it, the system font is used.
 
 ## Known weaknesses
 
