@@ -1,6 +1,6 @@
 """SpendWise AI API. Run: uvicorn src.api.app:create_app --factory
 POST /plans, POST /plans/{id}/revise, POST /plans/{id}/explain, POST /plans/{id}/approve, GET /plans/{id}.
-Responses carry aliases only. Every version is saved, so a restart loses nothing."""
+Plans carry aliases only; GET /names gives this computer's names for them, if data/names.json exists. Every version is saved, so a restart loses nothing."""
 import json
 import re
 import sqlite3
@@ -16,8 +16,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.data.features import TOPICS
+from src.data.names import OUT as NAMES, coded
 from src.llm.client import Client, LLMError
-from src.llm.parse import Brief, parse_brief, parse_revision
+from src.llm.parse import Brief, parse_brief, parse_revision, quick_revision
 from src.planning import optimise as O
 from src.planning.decide import build_table
 from src.planning.explain import answer, explain, indian, versus
@@ -51,7 +52,8 @@ def load_ctx(root=Path("data/processed")):
     from src.model.predict import load
     meta = json.loads((root / "snapshot_meta.json").read_text())
     model, q = load()
-    return {"snap": pd.read_parquet(root / "snapshot.parquet"), "meta": meta, "model": model, "q": q}
+    return {"snap": pd.read_parquet(root / "snapshot.parquet"), "meta": meta, "model": model, "q": q,
+            "names": json.loads(NAMES.read_text(encoding="utf-8")) if NAMES.exists() else {}}
 
 
 def clean(o):
@@ -289,6 +291,8 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         last, cur = p["versions"][-1], p["inputs"][-1]
         say = lambda text, **kw: {"status": "answer", "answer": {"message": text, **kw}, "plan": last}
         done = lambda v: say(f"{v} Your plan is unchanged.") if isinstance(v, str) else v
+        if not quick_revision(message):
+            message = coded(message, C().get("names", {}), sorted(set(re.findall(r"\bC\d{3,}\b", json.dumps(last)))))
         failed = lambda e: {"status": "error", "error": f"{e} Your last plan is unchanged.", "plan": last}
         try:
             r = parse_revision(message, state["llm"], C()["snap"].alias.tolist())
@@ -347,6 +351,10 @@ def create_app(ctx=None, llm=None, db_path="approvals.sqlite3") -> FastAPI:
         with p["lock"]:
             fresh(p, body.version)
             return record(p)
+
+    @app.get("/names")
+    def names():
+        return C().get("names", {})
 
     @app.get("/")
     def index():

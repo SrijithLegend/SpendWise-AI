@@ -39,6 +39,7 @@ It is NOT a creator search engine, a dashboard, or a chatbot without a trained m
 - Every displayed number comes from the model, the data, the manager, or a simulation labelled "simulated".
 - No post published on or after the planning date may influence a decision.
 - Creator names, handles, channel IDs, URLs and video titles never appear in the UI, logs, screenshots, report, video, repo or LLM prompts. Use aliases (C001, C002).
+  Exception, decided by the project owner on 31 Dec 2026: the app on the owner's own computer may show names (`python -m src.data.names`).
 - Never contact creators. Unusual metrics are "worth checking", never "fraud".
 - A missing signal is "unknown", never "pass".
 

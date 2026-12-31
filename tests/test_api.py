@@ -232,3 +232,21 @@ def test_a_forecast_far_from_usual_views_is_flagged():
     from src.api.app import odd_usual
     assert odd_usual(84325, 959953) and odd_usual(4000, 1000)
     assert odd_usual(900, 1000) == [] and odd_usual(float("nan"), 1000) == []
+
+
+def test_names_show_locally_but_never_reach_the_ai(client):
+    c, llm, _ = client
+    p = c.post("/plans", json={"brief": "Sunscreen for students. Rs 10 lakh."}).json()
+    a, seen = p["purchases"][0]["alias"], []
+    assert c.get("/names").json() == {}
+    c.app.state.ctx["names"] = {a: "Jo's (Real) Name", "C999": "Me"}
+    assert c.get("/names").json()[a] == "Jo's (Real) Name"
+
+    def spy(system, user, schema, timeout=None):
+        seen.append(user)
+        raise LLMError("busy")
+    llm.structured = spy
+    c.post(f"/plans/{p['plan_id']}/revise", json={"message": "is jo's (real) name a good pick for me?"})
+    assert seen == [f"is {a} a good pick for me?"]
+    r = c.post(f"/plans/{p['plan_id']}/revise", json={"message": "Remove Jo's (real) name."}).json()
+    assert r["excluded"] == [a] and len(seen) == 1 and "(Real)" not in str(r)

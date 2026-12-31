@@ -152,7 +152,7 @@ def parse_revision(text: str, llm, known_aliases) -> dict:
         m = re.fullmatch(r"[cC](\d+)", (d.alias or "").strip())
         alias = f"C{int(m.group(1)):03d}" if m else None
         if not alias or alias not in set(known_aliases) or not _verbatim(d.alias, text):
-            return {"intent": "unclear", "message": "Which creator? Use an alias from the plan, like C012."}
+            return {"intent": "unclear", "message": "Which creator? Type them exactly as shown in the plan."}
         out["alias"] = alias
     if d.intent == "undo":
         m = re.search(r"\bversion (\d+)", text, re.I)

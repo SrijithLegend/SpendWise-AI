@@ -183,7 +183,7 @@ function render(p) {
   $("asof").textContent = `Creator spending plan, version ${p.version}`;
   goal(p);
   $("headline").textContent = `Pay ${p.purchases.length} creator${p.purchases.length === 1 ? "" : "s"}. Expect about ${short(p.expected_views_total)} views.`;
-  $("subline").textContent = `It spends ${rs(p.spend)} of ${rs(p.budget)}${p.unspent ? ` and leaves ${rs(p.unspent)}` : ""}. Chosen from ${full(p.considered)} suitable creators, who are shown by code, never by name.`;
+  $("subline").textContent = `It spends ${rs(p.spend)} of ${rs(p.budget)}${p.unspent ? ` and leaves ${rs(p.unspent)}` : ""}. Chosen from ${full(p.considered)} suitable creators.`;
   put($("notes"), h`${p.notes.map(n => h`<div class="call warn"><b>Please note</b><p>${n}</p></div>`)}`);
   steps(p); ribbon(p); buy(p); alternative(p); wrong(p); change(p); method(p); asks(p); approval(p, p.approved?.includes(p.version));
   put($("foot"), h`Data: ${p.footer.data_source}. Platform: ${p.footer.platform}. Planning date: ${day(p.footer.planning_date)}. ${p.footer.prices.replace(" x ", " × ")}`);
@@ -276,6 +276,21 @@ $("goalForm").addEventListener("submit", async e => {
     topics, exclusions: $("g_excl").value.split(",").map(s => s.trim()).filter(Boolean)}}, "Comparing creators.");
   if (d) status(d.question?.replace(/\bRs /g, "₹") || d.error, true);
 });
+
+/* ---- names ---- */
+// Everything works with codes. If this computer has a names file, the page shows the name wherever a code would appear.
+call("/names").then(names => {
+  if (!Object.keys(names).length) return;
+  const named = s => s.replace(/\bC\d{3,}\b/g, a => names[a] || a);
+  const swap = root => {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = root.nodeType === 3 ? root : walk.nextNode(); n; n = walk.nextNode()) { const s = named(n.data); if (s !== n.data) n.data = s; }
+    root.querySelectorAll?.("[aria-label]").forEach(el => el.setAttribute("aria-label", named(el.getAttribute("aria-label"))));
+  };
+  document.body.dataset.names = "";
+  const watch = new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(swap)); watch.takeRecords(); });
+  swap(document.body); watch.observe(document.body, {childList: true, subtree: true});
+}).catch(() => { /* codes stay */ });
 
 /* ---- wiring ---- */
 $("reviseForm").addEventListener("submit", e => { e.preventDefault(); ask($("revise").value.trim()); });

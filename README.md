@@ -34,7 +34,8 @@ SpendWise AI answers with a spending plan. The manager can then argue with it be
 
 **Three things to know first**
 
-- Creators are shown by code, such as C4221. Their names never appear.
+- Creators are shown by code, such as C4221. With the full dataset on your own computer, `python -m src.data.names` makes the app
+  show channel names instead. The names stay on that computer: they are never sent to the AI service or put in this repository.
 - Prices are **simulated** at ₹0.50 per subscriber. We have no real price list.
 - 1 lakh is 100,000, so ₹10 lakh is ₹1,000,000.
 
